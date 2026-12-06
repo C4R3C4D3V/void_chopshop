@@ -3178,10 +3178,12 @@ StepsOne = function(netId, s, ped, pc)
               end
             end
 
-            -- v2.4.13: motor pronto mas SEM A CHAVE na mão = nunca silencioso
-            if s.hasEngine ~= false and not wrenchOk and not s.engineOut and not s.carrying and engineReady then
+            -- v2.4.13/19: motor pronto mas SEM A CHAVE na mão = nunca silencioso
+            -- (raio esticado pro carro INTEIRO: o aviso aparece de qualquer
+            -- lado do carro, não só perto do ponto de queda)
+            if s.hasEngine ~= false and not wrenchOk and not s.engineOut and not s.carrying and engineReady and #(pc - GetEntityCoords(veh)) < 15.0 then
               local epH = engineDropPos(veh, s.engineCur or 1)
-              if epH and #(pc - epH) < 8.0 then
+              if epH then
                 drawTxt3D(epH.x, epH.y, epH.z + 0.6, '~r~PEGUE A ~y~CHAVE DE RODA~r~ NA BANCADA~r~ para soltar o motor', 0.42)
               end
             end

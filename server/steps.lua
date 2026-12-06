@@ -178,6 +178,10 @@ local function push(netId)
       partsTotal = s.partsTotal or 0, wheelIndices = s.wheelIndices or {},
       hasHood = (s.est and s.est.availableParts and s.est.availableParts['hood']) == true,
       hasEngine = s.hasEngine ~= false,
+      -- v2.4.19: engineRear + availableParts sincronizados — o cliente precisa
+      -- saber se o motor é TRASEIRO (acesso pela MALA) e quais peças o modelo
+      -- tem (gate de acesso do motor)
+      engineRear = s.engineRear == true,
       engineCount = s.engineCount or 1, enginesDone = s.enginesDone or 0,
       engineCur = s.engineCur or 1, engineBones = s.engineBones,
       engineOut = s.engineOut, engineStored = s.engineStored,
@@ -191,6 +195,8 @@ local function push(netId)
       estFull = s.est and {
         wheels = s.est.wheels, partsSum = s.est.partsSum,
         engine = s.est.engine, partsFull = s.est.partsFull, total = s.est.total,
+        -- v2.4.19: peças do modelo no sync (gate de acesso do motor no cliente)
+        availableParts = s.est.availableParts,
       } or nil,
     })
   end
@@ -201,6 +207,7 @@ local function push(netId)
     wheelIndices = s.wheelIndices or {},
     partsTotal = s.partsTotal or 0,
     hasEngine = s.hasEngine ~= false,
+    engineRear = s.engineRear == true,
     engineCount = s.engineCount or 1, enginesDone = s.enginesDone or 0,
     engineCur = s.engineCur or 1, engineBones = s.engineBones,
     wheels = s.wheels, parts = s.parts,
