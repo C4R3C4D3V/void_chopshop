@@ -1836,8 +1836,12 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
   -- (marcava errado e travava a contagem em 2/4). A sessão confia no mapeamento
   -- (canônico + troca do par traseiro) e a roda caída é APAGADA: 'some' igual
   -- a dianteira (a roda na mão é outro prop, do carry).
+  -- v2.4.16: a posição do prop é CAPTURADA ANTES da deleção — a prova de
+  -- PONTA usa essa coordenada (depois de apagar, DoesEntityExist = false)
+  local propPos = nil
   if propObj and DoesEntityExist(propObj) then
     local pc = GetEntityCoords(propObj)
+    propPos = pc
     local ds = {}
     for _, wheel in ipairs(wheelList(veh, d.wheelIndices)) do
       local bp = wheel.wheelPos or wheel.pos
@@ -1881,8 +1885,8 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
           -- mede em add-on (dp=+0.00 'indefinido') e FR/RR são do MESMO lado —
           -- a prova de lado sozinha não separa. Prova de PONTA pela posição
           -- do PROP que caiu: nasceu na outra ponta = roda errada → devolve.
-          if endMeas == '?' and propObj and DoesEntityExist(propObj) then
-            local ppc = GetEntityCoords(propObj)
+          if endMeas == '?' and propPos then
+            local ppc = propPos
             local pvc = GetEntityCoords(veh)
             local pf = (ppc.x - pvc.x) * fv3.x + (ppc.y - pvc.y) * fv3.y
             local wf = (wpos.x - pvc.x) * fv3.x + (wpos.y - pvc.y) * fv3.y
