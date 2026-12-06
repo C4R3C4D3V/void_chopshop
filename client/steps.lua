@@ -1777,6 +1777,38 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
   -- desce; TRASEIRA e o nariz SOBE (prova frente/trás à prova de add-on)
   local pitchBefore = select(2, pcall(GetEntityPitch, veh))
   local cands = wheelCandidates()
+  -- v2.4.11 FIX (prova do dono, infernus F8): com as DIANTEIRAS fora, o mapa
+  -- de bones embaralha o PAR TRASEIRO (wheel_rr->2 quando o native 2 é o lado
+  -- ESQUERDO X=-0.79) e a arrancada caía na roda errada. Prova de lado ANTES
+  -- de quebrar: GetVehicleWheelXOffset(ci) revela o LADO REAL de cada índice
+  -- native — candidatos do MESMO lado do alvo vão PRIMEIRO; lado trocado vai
+  -- pro fim (fallback). A calibração (CALIBRADO) grava o acerto e as próximas
+  -- já nascem certas.
+  if wpos then
+    local vcC = GetEntityCoords(veh)
+    local fvC = GetEntityForwardVector(veh)
+    local rvC = vector3(fvC.y, -fvC.x, 0.0)
+    local dxC, dyC = wpos.x - vcC.x, wpos.y - vcC.y
+    local sideT0 = dxC * rvC.x + dyC * rvC.y
+    if math.abs(sideT0) > 0.15 then
+      local comLado, semLado = {}, {}
+      for _, ci in ipairs(cands) do
+        local okX2, x2 = pcall(GetVehicleWheelXOffset, veh, ci)
+        if okX2 and x2 and math.abs(x2) > 0.2 and (x2 * sideT0) < 0 then
+          semLado[#semLado + 1] = ci
+        else
+          comLado[#comLado + 1] = ci
+        end
+      end
+      if #semLado > 0 then
+        local novo = {}
+        for _, ci in ipairs(comLado) do novo[#novo + 1] = ci end
+        for _, ci in ipairs(semLado) do novo[#novo + 1] = ci end
+        cands = novo
+        print(('^3[VCS][roda] LADO-PRIMEIRO: alvo %d lado %.2f · ordem %s'):format(idx, sideT0, table.concat(novo, ',')))
+      end
+    end
+  end
   local brkIdx, flipou, propObj = cands[1] or idx, nil, nil
   print(('^3[VCS][roda] alvo %d (%s) · candidatos %s'):format(idx, tostring(boneAlvo), table.concat(cands, ',')))
   for _, ci in ipairs(cands) do
