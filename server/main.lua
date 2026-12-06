@@ -665,11 +665,17 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
     d2 = tonumber(vp.porta) or 350, d3 = tonumber(vp.porta) or 350,
     hood = tonumber(vp.hood) or 450, trunk = tonumber(vp.trunk) or 300,
   }
+  -- v2.4.12 (decisão do dono): o PLACAR de peças conta EXATAMENTE as peças do
+  -- modelo — portas + capô + porta-mala (infernus = 3 · toros = 5). A BATERIA
+  -- não entra na conta (continua removível com a chave e pagando o valor dela).
   local partsFull, partsSum, partsTotal = {}, 0, 0
   for _, key in ipairs(partKeys) do
     local value = availableParts[key] and (partValues[key] or 0) or 0
     partsFull[key] = value
-    if availableParts[key] then partsSum = partsSum + value; partsTotal = partsTotal + 1 end
+    if availableParts[key] then
+      partsSum = partsSum + value
+      if key ~= 'batt' then partsTotal = partsTotal + 1 end
+    end
   end
 
   return {

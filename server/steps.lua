@@ -1268,12 +1268,21 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     if not r then notify(src, '~r~Ponto de ARMAZENAMENTO não configurado.'); return end
     if #(pc - r) > 4.5 then notify(src, '~r~Vá até o ponto do ARMAZENAMENTO.'); return end
     s.carrying[src] = nil
-    s.partsDep = (s.partsDep or 0) + 1
+    -- v2.4.12 (decisão do dono): a BATERIA não entra no placar de peças —
+    -- só portas/capô/porta-mala contam (infernus 3 · toros 5). Bateria
+    -- continua armazenável e pagando.
+    if part ~= 'batt' then
+      s.partsDep = (s.partsDep or 0) + 1
+    end
     sendNearbyVisual(netId, 'chop:client:partCarry', { netId = netId, part = nil, player = src })
     -- v2.4.5: qualidade no depósito COM cor do nível de corte
     do
       local qSt = math.max(1, math.min(100, tonumber(s.qual and s.qual[part]) or 100))
-      taskNotify(src, ('%s armazenada (%d/%d) · qualidade %s%d%%'):format(PART_LABEL[part] or 'peça', s.partsDep, s.partsTotal or 0, qualColor(qSt), qSt))
+      if part == 'batt' then
+        taskNotify(src, ('Bateria armazenada · qualidade %s%d%%'):format(qualColor(qSt), qSt))
+      else
+        taskNotify(src, ('%s armazenada (%d/%d) · qualidade %s%d%%'):format(PART_LABEL[part] or 'peça', s.partsDep, s.partsTotal or 0, qualColor(qSt), qSt))
+      end
     end
     if VCS.logEvent then VCS.logEvent(src, ('ARMAZENOU a PEÇA %s (%d/%d)'):format(PART_LABEL[part] or part, s.partsDep or 0, s.partsTotal or 0)) end
     local full = (s.est and s.est.partsFull and s.est.partsFull[part]) or 0
