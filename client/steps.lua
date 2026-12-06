@@ -1971,22 +1971,14 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
         pcall(SetVehicleWheelRemoved, veh, brkIdx, true) -- convenção normal
       end
     end
-    -- v2.4.4 AUDITORIA A CADA AÇÃO (decisão do dono): depois de cada roda,
-    -- confere o CARRO INTEIRO — slot marcado na sessão mas roda VIVA no
-    -- carro = desmarcado (o [E] volta). Placar e carro nunca destoam.
+    -- v2.4.14 AUDITORIA SEM DESMARQUE (decisão do dono, prova do infernus):
+    -- a SESSÃO é a única verdade. A sonda (IsVehicleWheelBrokenOff/Removed)
+    -- MENTE em add-ons — roda escondida por SetVehicleWheelRemoved lida como
+    -- 'VIVA' — e a auditoria antiga DESMARCAVA o slot (placar 3/4 com 4 rodas
+    -- no chão e motor travado). O único caminho de devolução real é o LADO
+    -- ERRADO, que já desmarca pelo wheelRevert confiável do servidor. Aqui:
+    -- só invalida o cache de posições.
     wheelCache[veh] = nil; wheelCacheT[veh] = nil
-    CreateThread(function()
-      Wait(1500)
-      if not DoesEntityExist(veh) or not netId then return end
-      local stA = (steps and steps[netId]) and steps[netId].wheels or nil
-      if not stA then return end
-      for _, w2 in ipairs(wheelList(veh, d.wheelIndices)) do
-        if stA[w2.idx + 1] and wheelPhysicallyPresent(veh, w2.idx) then
-          TriggerServerEvent('chop:server:wheelRevert', netId, w2.idx)
-          print(('^3[VCS][roda] AUDITORIA: slot %d marcado mas a roda está VIVA — desmarcado^7'):format(w2.idx))
-        end
-      end
-    end)
   end)
   -- ─── CALIBRAÇÃO AUTOMÁTICA (aprende por MODELO) ───
   -- O índice que flipou o estado BrokenOff é o VERDADEIRO para esta roda:
