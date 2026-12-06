@@ -99,15 +99,13 @@ local PART_DEFS = {
   { idx = 3, bone = 'door_pside_r', key = 'd3',    label = 'PORTA TRAS. DIR.' },
   { idx = 4, bone = 'bonnet',       key = 'hood',  label = 'CAPÔ' },
   { idx = 5, bone = 'boot',         key = 'trunk', label = 'PORTA-MALA' },
-  -- BATERIA (decisão do dono): sai com a CHAVE DE RODA (wrench), sem corte
-  { idx = 6, bone = 'battery',      key = 'batt',  label = 'BATERIA', tool = 'wrench' },
 }
+-- v2.4.13 (decisão do dono): SISTEMA DE BATERIA REMOVIDO COMPLETAMENTE.
 
 -- PROPS REAIS (modelos certos: capô/mala da DLC import/export, porta e roda)
 local PART_PROPS = {
   d0 = 'prop_rub_carpart_02', d1 = 'prop_rub_carpart_02',
   d2 = 'prop_rub_carpart_02', d3 = 'prop_rub_carpart_02',
-  batt = 'prop_car_battery_01',
   hood = 'imp_prop_impexp_bonnet_04a', trunk = 'imp_prop_impexp_trunk_01a',
   engineHand = 'prop_car_engine_01',
   roda = 'prop_wheel_01',
@@ -157,7 +155,7 @@ end
 -- ═══════════ ESQUEMA DE CÍRCULOS DO DONO (v2.4.8) ═══════════
 -- 🔴 VERMELHO = BANCADA (pegar ferramenta)
 -- 🟢 VERDE   = ARMAZENAMENTO (entrega — onde o valor é GARANTIDO)
--- 🟠 LARANJA  = LATARIA (peças: capô · porta-mala · portas · bateria)
+-- 🟠 LARANJA  = LATARIA (peças: capô · porta-mala · portas)
 -- 🔵 AZUL     = MOTOR (soltar do carro · carregar na mão — chave de roda)
 local CIRCLES = {
   bancada = { 255, 70, 70, 120 },   -- vermelho
@@ -338,8 +336,6 @@ end
 -- v2.3.0: bones de motor da sessão atual (preenchido no sync)
 engineBonesCache = engineBonesCache or nil
 -- A peça só entra no fluxo se o veículo tiver o bone correspondente.
--- BATERIA (decisão do dono): independe de bone — todo carro com MOTOR tem
--- bateria; disponibilidade real é validada no servidor (est.availableParts).
 local function partExists(veh, def)
   -- v2.4.8 (decisão do dono): peça que o MODELO NÃO TEM (ex.: toros SEM
   -- porta-mala) — lista configurável em config.lua (pecasNaoTem). A peça
@@ -354,9 +350,6 @@ local function partExists(veh, def)
         for _, nk in ipairs(lista) do if nk == def.key then return false end end
       end
     end
-  end
-  if def.key == 'batt' then
-    return GetEntityBoneIndexByName(veh, 'engine') ~= -1
   end
   return GetEntityBoneIndexByName(veh, def.bone) ~= -1
 end
@@ -380,18 +373,7 @@ local function partAnchor(veh, def)
   local halfL = (okD and mx and tonumber(mx.y)) or 2.1
   if halfW < 0.3 then halfW = 0.35 end
   local lx, ly, fantasma = localPos.x, localPos.y, false
-  if k == 'batt' then
-    -- bateria: BAI DO MOTOR, lado esquerdo (bone 'battery' raramente existe)
-    local le = GetEntityBoneIndexByName(veh, 'engine')
-    if le ~= -1 then
-      local wpe = GetWorldPositionOfEntityBone(veh, le)
-      if wpe then
-        local lpe = GetOffsetFromEntityGivenWorldCoords(veh, wpe.x, wpe.y, wpe.z)
-        lx, ly, fantasma = -math.abs(lpe.x) * 0.85 - 0.25, lpe.y * 0.85, true
-      end
-    end
-    if not fantasma then lx, ly, fantasma = -(halfW * 0.55), halfL * 0.30, true end
-  elseif k == 'd0' or k == 'd2' then
+  if k == 'd0' or k == 'd2' then
     if lx > -0.35 then lx = -(halfW + 0.10); fantasma = true end
   elseif k == 'd1' or k == 'd3' then
     if lx < 0.35 then lx = (halfW + 0.10); fantasma = true end
@@ -2671,19 +2653,6 @@ CreateThread(function()
                   if sc then icons[#icons + 1] = { t = 'wrench', x = sc.x, y = sc.y } end
                 end
               end
-              -- BATERIA (decisão do dono): ícone com a CHAVE na mão
-              -- v2.3.5 FIX: b.est é NÚMERO; a tabela é b.estFull
-              if (b.estFull and b.estFull.availableParts and b.estFull.availableParts.batt)
-                and not ((b.parts or {}).batt) then
-                local defB = { bone = 'battery', key = 'batt' }
-                if partExists(veh, defB) then
-                  local ab = partAnchor(veh, defB)
-                  if ab then
-                    local sc = toScreen(ab.x, ab.y, ab.z + 0.40)
-                    if sc then icons[#icons + 1] = { t = 'wrench', x = sc.x, y = sc.y } end
-                  end
-                end
-              end
             end
             if showTorch and (b.partsTotal or 0) > 0 then
               for _, def in ipairs(PART_DEFS) do
@@ -3160,6 +3129,14 @@ StepsOne = function(netId, s, ped, pc)
               end
             end
 
+            -- v2.4.13: motor pronto mas SEM A CHAVE na mão = nunca silencioso
+            if s.hasEngine ~= false and not wrenchOk and not s.engineOut and not s.carrying and engineReady then
+              local epH = engineDropPos(veh, s.engineCur or 1)
+              if epH and #(pc - epH) < 8.0 then
+                drawTxt3D(epH.x, epH.y, epH.z + 0.6, '~r~PEGUE A ~y~CHAVE DE RODA~r~ NA BANCADA~r~ para soltar o motor', 0.42)
+              end
+            end
+
             -- ---- MOTOR NO CHÃO: prompt de pegar NA MÃO ----
             local engineGroundObj = enginePropObj[netId]
             if s.hasEngine ~= false and s.engineOut and not s.engineStored then
@@ -3313,10 +3290,9 @@ CreateThread(function()
           if not pr or pr.phase ~= 'active' then return end
           local veh = netVeh(netId)
           if not veh or veh == 0 or not DoesEntityExist(veh) then return end
-          -- v2.3.3 BATERIA: sai com CHAVE DE RODA — a thread aceita wrench
+          -- v2.4.13: só MAÇARICO corta peças (bateria removida do sistema)
           local torchOk = s.torchHeld or s.toolHeld == 'torch'
-          local wrenchOkC = s.wrenchHeld or s.toolHeld == 'wrench'
-          if not (torchOk or wrenchOkC) or s.carrying or busy then return end
+          if not torchOk or s.carrying or busy then return end
           if (s.partsTotal or 0) <= 0 then return end
           -- ─── ZONAS (v2.2.7): o carro no ponto é dividido por zona e o
           -- [E] responde pela peça DO LUGAR onde o player está encostado —
@@ -3332,10 +3308,10 @@ CreateThread(function()
               local ap = partAnchor(veh, def)
               if ap then
                 local d = #(pc - ap)
-                -- FERRAMENTA CERTA: bateria = CHAVE; demais = MAÇARICO
-                local toolOkC = (def.tool == 'wrench') and wrenchOkC or torchOk
+                -- FERRAMENTA CERTA: MAÇARICO (v2.4.13: bateria removida)
+                local toolOkC = torchOk
                 -- v2.3.9 (decisão do dono): o CÍRCULO da peça só aparece com
-                -- a FERRAMENTA CERTA na mão (maçarico p/ peças, chave p/ bateria)
+                -- a FERRAMENTA CERTA na mão (maçarico)
                 if toolOkC and d < 12.0 then
                   discCircle('lataria', ap.x, ap.y, ap.z, 0.45)
                 end
@@ -3343,7 +3319,7 @@ CreateThread(function()
                 -- porta esq/dir = do LADO correspondente do carro
                 local zonaOk
                 local k2 = def.key
-                if k2 == 'hood' or k2 == 'batt' then zonaOk = lpPed.y > halfLv * 0.20
+                if k2 == 'hood' then zonaOk = lpPed.y > halfLv * 0.20
                 elseif k2 == 'trunk' then zonaOk = lpPed.y < -halfLv * 0.20
                 elseif k2 == 'd0' or k2 == 'd2' then zonaOk = lpPed.x < -0.45
                 else zonaOk = lpPed.x > 0.45 end
@@ -3358,21 +3334,7 @@ CreateThread(function()
           end
           if melhor then
             local def, ap = melhor.def, melhor.ap
-            if def.key == 'batt' then
-              -- BATERIA (CHAVE DE RODA — decisão do dono): sem corte, [E]
-              -- direto com animação curta; o servidor valida e solta a peça
-              drawTxt3D(ap.x, ap.y, ap.z + 0.6, '[E] REMOVER BATERIA', 0.44)
-              if IsControlJustPressed(0, 38) and not busy then
-                busy = true
-                TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_HAMMERING', 0, true)
-                CreateThread(function()
-                  Wait(3000)
-                  ClearPedTasks(ped)
-                  busy = false
-                  TriggerServerEvent('chop:server:stepAct', netId, 'batt', 6)
-                end)
-              end
-            else
+            do
               drawTxt3D(ap.x, ap.y, ap.z + 0.6, ('[E] CORTAR %s'):format(def.label), 0.44)
               if IsControlJustPressed(0, 38) and not pendingCut then
                 pendingCut = { netId = netId, idx = def.idx }

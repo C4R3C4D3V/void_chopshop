@@ -2,7 +2,7 @@
 
 Desmanche de veículos para FiveM — autoral, **standalone**, multi-framework (vRP / vRP2 / Creative / QBCore detectados automaticamente).
 
-> **Versão atual: 2.4.10**
+> **Versão atual: 2.4.13**
 
 ---
 
@@ -11,7 +11,7 @@ Desmanche de veículos para FiveM — autoral, **standalone**, multi-framework (
 1. Traga um veículo até a **zona** e inicie a sessão de desmanche (`/chop` — job/gang Desmanche).
 2. Com a **bancada** (🔴 vermelho) pegue as ferramentas: **maçarico** (lataria) e **chave de roda** (rodas/bateria/motor).
 3. Desmonte peça por peça — cada peça tem seu círculo e sua ação `[E]`:
-   - 🟠 **Laranja** — capô, porta-mala, portas, bateria (maçarico)
+   - 🟠 **Laranja** — capô, porta-mala, portas (maçarico)
    - 🟡 **Amarelo** — rodas (chave de roda; cada roda é independente, pode começar por qualquer uma)
    - 🔵 **Azul** — motor (soltar do carro com a chave e carregar do chão pra mão)
    - O corte do motor é sempre visual (sem bone real); cai no chão na **frente** (motor dianteiro) ou **trás** (traseiro).
@@ -27,9 +27,10 @@ O placar no topo (`RODAS x/4 · PEÇAS x/6 · MOTOR`) conta em tempo real, e é 
 | Carcaça | **$150 – $2.500.000** | % do preço do carro, travado no mínimo/máximo |
 | Portas | 2% do carro | clamp $1.500 – $15.000 |
 | Capô / Porta-mala | 2,5% do carro | clamp $2.000 – $20.000 |
-| Bateria | 0,5% do carro | clamp $500 – $5.000 |
 | Rodas | **metade da loja LSC** | $1.000 a $9.750; tunada paga mais |
 | Motor | N1 $6.000 · N2 $12.000 · N3 $18.000 · N4 $24.000 | por nível de tunagem |
+
+v2.4.13: **sistema de BATERIA removido** (decisão do dono).
 
 **Qualidade do corte (real, nunca 100%):** cada peça/motor sai com qualidade **40–95%** e paga `valor × qualidade`. **Corte perfeito:** a cada 5 níveis de XP +1% de chance do corte sair 100% (máx. 20% no nível 100). Bônus: +1% de pagamento por nível + **+0,5% por nível de tunagem** (máx. +5%). Não existe multiplicador de 90% em nenhum lugar: rodas pagam integral, peça/motor pagam `valor × qualidade`, e o fechamento paga a carcaça.
 
@@ -74,6 +75,8 @@ html/    admin (painel /chopadmin) · minigame (bancada, corte, motor, rodas, í
 - `general.npcBlock` — bloqueio de gringo (padrão off)
 - `Defaults.pecasNaoTem` — lista por modelo de peças que o carro não tem (ex.: `toros = { 'trunk' }`)
 - Cores dos círculos centralizadas em `CIRCLES` (client/steps.lua): vermelho bancada, verde armazenamento, amarelo rodas, azul motor, laranja lataria
+- O placar de peças conta EXATAMENTE as peças do modelo (infernus 3 · toros 5 · vanilla 6)
+- O [E] do motor só aparece com a CHAVE DE RODA na mão, após TODAS as rodas e peças — sem chave, um aviso na tela orienta buscar na bancada
 
 ---
 

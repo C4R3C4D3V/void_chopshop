@@ -625,7 +625,7 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
   --   PORTA   2,0% do carro (min $1.500 · max $15.000)
   --   CAPÔ    2,5% do carro (min $2.000 · max $20.000)
   --   MALA    2,5% do carro (min $2.000 · max $20.000)
-  --   BATERIA 0,5% do carro (min   $500 · max  $5.000)
+  -- v2.4.13: BATERIA REMOVIDA DO SISTEMA (decisão do dono)
   -- Rodas (metade da loja LSC: 1.000→10.000) e motor (N1–N4: 6k→24k)
   -- seguem a fórmula exata do dono.
   local pricePc = math.max(0, math.floor(price * clsMul))
@@ -633,7 +633,6 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
     porta   = clampn(math.floor(pricePc * 0.020), 1500, 15000, 1500),
     hood    = clampn(math.floor(pricePc * 0.025), 2000, 20000, 2000),
     trunk   = clampn(math.floor(pricePc * 0.025), 2000, 20000, 2000),
-    bateria = clampn(math.floor(pricePc * 0.005), 500, 5000, 500),
   }
   -- VIDA REAL: pecasShare = % do preço do veículo por peça (porta/capô/mala);
   -- capô vale 20% mais e porta-mala 10% menos (do tamanho/valor real).
@@ -645,7 +644,7 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
   local dc = clampn(type(mods) == 'table' and mods.doorCount or 4, 0, 4, 4)
   local availableParts = {}
   local reportedParts = type(mods.availableParts) == 'table' and mods.availableParts or nil
-  local partKeys = { 'd0', 'd1', 'd2', 'd3', 'hood', 'trunk', 'batt' }
+  local partKeys = { 'd0', 'd1', 'd2', 'd3', 'hood', 'trunk' }
   for i, key in ipairs(partKeys) do
     if reportedParts then
       availableParts[key] = reportedParts[key] == true
@@ -660,22 +659,17 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
     dc = 0
   end
   local partValues = {
-    batt = tonumber(vp.bateria) or 250,
     d0 = tonumber(vp.porta) or 350, d1 = tonumber(vp.porta) or 350,
     d2 = tonumber(vp.porta) or 350, d3 = tonumber(vp.porta) or 350,
     hood = tonumber(vp.hood) or 450, trunk = tonumber(vp.trunk) or 300,
   }
   -- v2.4.12 (decisão do dono): o PLACAR de peças conta EXATAMENTE as peças do
-  -- modelo — portas + capô + porta-mala (infernus = 3 · toros = 5). A BATERIA
-  -- não entra na conta (continua removível com a chave e pagando o valor dela).
+  -- modelo — portas + capô + porta-mala (infernus = 3 · toros = 5).
   local partsFull, partsSum, partsTotal = {}, 0, 0
   for _, key in ipairs(partKeys) do
     local value = availableParts[key] and (partValues[key] or 0) or 0
     partsFull[key] = value
-    if availableParts[key] then
-      partsSum = partsSum + value
-      if key ~= 'batt' then partsTotal = partsTotal + 1 end
-    end
+    if availableParts[key] then partsSum = partsSum + value; partsTotal = partsTotal + 1 end
   end
 
   return {
@@ -1365,7 +1359,7 @@ RegisterNetEvent('chop:server:startPrep', function(vname, vclass, mods, facId)
   local isTwoWheelVehicle = vehicleClass == 8 or vehicleClass == 13
   if isTwoWheelVehicle then
     mods.availableParts = type(mods.availableParts) == 'table' and mods.availableParts or {}
-    for _, key in ipairs({ 'd0', 'd1', 'd2', 'd3', 'hood', 'trunk', 'batt' }) do
+    for _, key in ipairs({ 'd0', 'd1', 'd2', 'd3', 'hood', 'trunk' }) do
       mods.availableParts[key] = false
     end
     mods.doorCount = 0

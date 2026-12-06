@@ -593,13 +593,8 @@ CreateThread(function()
                         turbo = (IsToggleModOn(vehP, 18) == true), -- turbo (LSC)
                         doorCount = doorCount,
                         hasEngineBone = hasEngineBone,
-                        -- BATERIA (decisão do dono): sai com CHAVE, vale peça —
-                        -- todo veículo COM MOTOR tem bateria; o servidor zera
-                        -- para motos/bikes (2 rodas)
-                        availableParts = (function()
-                          availableParts.batt = hasEngineBone
-                          return availableParts
-                        end)(),
+                        -- v2.4.13 (decisão do dono): SISTEMA DE BATERIA REMOVIDO
+                        availableParts = availableParts,
                         engineCount = engineCount,
                         engineRear = engineRear,
                         engineBones = engineBones,

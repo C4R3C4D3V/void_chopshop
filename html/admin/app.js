@@ -731,7 +731,7 @@
             dirtyMoneyItem: ($('#ec-dirtyitem').value || 'markedbills').trim(),
             valCarro: { pct: num($('#ec-carpct').value, 12) / 100, min: num($('#ec-carmin').value, 150), max: num($('#ec-carmax').value, 2500000) },
             valRodas: { original: num($('#ec-rodo').value, 400), tunadaPadrao: num($('#ec-rodt').value, 1000) },
-            valPecas: { porta: num($('#ec-porta').value, 1500), trunk: num($('#ec-trunk').value, 2000), hood: num($('#ec-hood').value, 2000), bateria: 250 },
+            valPecas: { porta: num($('#ec-porta').value, 1500), trunk: num($('#ec-trunk').value, 2000), hood: num($('#ec-hood').value, 2000) },
             valMotor: { base: num($('#ec-motbase').value, 2500), modPct: num($('#ec-motpct').value, 15) / 100, turbo: num($('#ec-motturbo').value, 1500) },
             corte: { tentativas: num($('#ec-tent').value, 3), minQualidade: num($('#ec-minq').value, 40) },
             exigeCavalete: $('#ec-cavreq').value === '1',

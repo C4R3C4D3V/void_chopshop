@@ -521,8 +521,9 @@ end)
 RegisterNetEvent('chop:server:minigameOpen', function()
 end)
 
-local PART_KEYS = { [0] = 'd0', [1] = 'd1', [2] = 'd2', [3] = 'd3', [4] = 'hood', [5] = 'trunk', [6] = 'batt' }
-local PART_LABEL = { hood = 'CAPÔ', trunk = 'PORTA-MALA', d0 = 'PORTA', d1 = 'PORTA', d2 = 'PORTA', d3 = 'PORTA', batt = 'BATERIA' }
+-- v2.4.13: BATERIA REMOVIDA (decisão do dono) — o índice 6 não existe mais
+local PART_KEYS = { [0] = 'd0', [1] = 'd1', [2] = 'd2', [3] = 'd3', [4] = 'hood', [5] = 'trunk' }
+local PART_LABEL = { hood = 'CAPÔ', trunk = 'PORTA-MALA', d0 = 'PORTA', d1 = 'PORTA', d2 = 'PORTA', d3 = 'PORTA' }
 -- v2.4.5 CORES nos níveis de corte (decisão do dono):
 -- 40-59 VERMELHO (danificada) · 60-89 AMARELO (irregular) ·
 -- 90-99 VERDE (limpo) · 100 ROXO (perfeito) — faixas do config economia.corte
@@ -1268,21 +1269,12 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     if not r then notify(src, '~r~Ponto de ARMAZENAMENTO não configurado.'); return end
     if #(pc - r) > 4.5 then notify(src, '~r~Vá até o ponto do ARMAZENAMENTO.'); return end
     s.carrying[src] = nil
-    -- v2.4.12 (decisão do dono): a BATERIA não entra no placar de peças —
-    -- só portas/capô/porta-mala contam (infernus 3 · toros 5). Bateria
-    -- continua armazenável e pagando.
-    if part ~= 'batt' then
-      s.partsDep = (s.partsDep or 0) + 1
-    end
+    s.partsDep = (s.partsDep or 0) + 1
     sendNearbyVisual(netId, 'chop:client:partCarry', { netId = netId, part = nil, player = src })
     -- v2.4.5: qualidade no depósito COM cor do nível de corte
     do
       local qSt = math.max(1, math.min(100, tonumber(s.qual and s.qual[part]) or 100))
-      if part == 'batt' then
-        taskNotify(src, ('Bateria armazenada · qualidade %s%d%%'):format(qualColor(qSt), qSt))
-      else
-        taskNotify(src, ('%s armazenada (%d/%d) · qualidade %s%d%%'):format(PART_LABEL[part] or 'peça', s.partsDep, s.partsTotal or 0, qualColor(qSt), qSt))
-      end
+      taskNotify(src, ('%s armazenada (%d/%d) · qualidade %s%d%%'):format(PART_LABEL[part] or 'peça', s.partsDep, s.partsTotal or 0, qualColor(qSt), qSt))
     end
     if VCS.logEvent then VCS.logEvent(src, ('ARMAZENOU a PEÇA %s (%d/%d)'):format(PART_LABEL[part] or part, s.partsDep or 0, s.partsTotal or 0)) end
     local full = (s.est and s.est.partsFull and s.est.partsFull[part]) or 0
@@ -1294,27 +1286,6 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
       taskNotify(src, '~o~[DESMANCHE]~w~ RODAS + MOTOR COMPLETOS · ~g~PAGAMENTO LIBERADO')
       finalize(netId, src)
     end
-
-  -------------------------------------------------- BATERIA (sai com CHAVE — decisão do dono)
-  elseif act == 'batt' then
-    if not (s.wrench[src] or s.tool[src] == 'wrench') then notify(src, '~r~Pegue a CHAVE DE RODA (WRENCH) na bancada primeiro.'); return end
-    if s.carrying[src] then notify(src, '~y~Guarde o que está carregando primeiro.'); return end
-    if s.parts['batt'] then notify(src, '~y~A BATERIA já foi removida deste veículo.'); return end
-    if not (s.est and s.est.availableParts and s.est.availableParts['batt']) then
-      notify(src, '~r~Este veículo não tem bateria para desmanchar.'); return
-    end
-    if not vehOk or #(pc - GetEntityCoords(veh)) > 6.0 then
-      notify(src, '~r~Fique junto ao veículo para remover a bateria.'); return
-    end
-    s.parts['batt'] = true
-    s.tool[src] = 'wrench'
-    s.carrying[src] = 'batt'
-    if VCS.logEvent then VCS.logEvent(src, ('REMOVEU a BATERIA do %s'):format(tostring(s.model or netId))) end
-    sendNearbyVisual(netId, 'chop:client:partCarry', { netId = netId, part = 'batt', player = src })
-    local pv = (s.est and s.est.partsFull and s.est.partsFull['batt']) or 0
-    taskNotify(src, ('~o~[DESMANCHE]~w~ BATERIA REMOVIDA · vale ~g~$%d~w~ · entrega no ARMAZENAMENTO pra garantir'):format(math.floor(pv)))
-    taskNotify(src, '~y~Bateria na mão: leve ao ARMAZENAMENTO.')
-    push(netId)
 
   -------------------------------------------------- MOTOR (solta com CHAVE)
   elseif act == 'engine' then
