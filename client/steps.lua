@@ -1876,6 +1876,21 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
           local fwdT = dxR * fv3.x + dyR * fv3.y
           local endMeas = (dp < -0.35) and 'F' or ((dp > 0.35) and 'R' or '?')
           local endTgt = (fwdT > 0) and 'F' or 'R'
+          -- v2.4.15 (PROVA DO F8 DO DONO: 'alvo 1 via native idx 3' — apertou
+          -- na DIANTEIRA-DIREITA e caiu a TRASEIRA-DIREITA): inclinação não
+          -- mede em add-on (dp=+0.00 'indefinido') e FR/RR são do MESMO lado —
+          -- a prova de lado sozinha não separa. Prova de PONTA pela posição
+          -- do PROP que caiu: nasceu na outra ponta = roda errada → devolve.
+          if endMeas == '?' and propObj and DoesEntityExist(propObj) then
+            local ppc = GetEntityCoords(propObj)
+            local pvc = GetEntityCoords(veh)
+            local pf = (ppc.x - pvc.x) * fv3.x + (ppc.y - pvc.y) * fv3.y
+            local wf = (wpos.x - pvc.x) * fv3.x + (wpos.y - pvc.y) * fv3.y
+            if math.abs(pf) > 0.8 and ((pf > 0) ~= (wf > 0)) then
+              endMeas = (pf > 0) and 'F' or 'R'
+              print(('^3[VCS][roda] PONTA-PROP: caiu na PONTA %s mas o alvo é %s^7'):format(endMeas, endTgt))
+            end
+          end
           print(('^3[VCS][roda] PONTA: alvo %s · carro pendeu %+.2f graus (%s)^7'):format(endTgt, dp, endMeas ~= '?' and endMeas or 'indefinido'))
           if endMeas ~= '?' and endMeas ~= endTgt then
             ladoOk, ladoErrado = false, true
@@ -1957,19 +1972,11 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
     -- SLOT DO BONE do marcador (a roda DO LUGAR) e devolve a malha do
     -- índice físico (caso o hide a tenha pegado).
     if DoesEntityExist(veh) then
-      local mapaV = buildBonePhysicsMap(veh)
-      local boneV = nil
-      for _, wheel in ipairs(wheelList(veh, d.wheelIndices)) do
-        if wheel.idx == idx then boneV = wheel.bone; break end
-      end
-      local slotV = mapaV and boneV and mapaV[boneV]
-      if slotV and slotV ~= brkIdx then
-        pcall(SetVehicleWheelRemoved, veh, brkIdx, false) -- devolve a errada
-        pcall(SetVehicleWheelRemoved, veh, slotV, true)   -- some a DO LUGAR
-        print(('^3[VCS][roda] VISUAL: slot %d (bone %s) escondido · físico %d devolvido'):format(slotV, tostring(boneV), brkIdx))
-      else
-        pcall(SetVehicleWheelRemoved, veh, brkIdx, true) -- convenção normal
-      end
+      -- v2.4.15 (prova do dono: 2 rodas sumindo juntas): o mapa de bones pode
+      -- apontar o slot do LUGAR para o índice ERRADO — esconder A MALHA DO
+      -- LUGAR além da que caiu apagava a TRASEIRA junto. Regra única: a malha
+      -- que some é EXATAMENTE a do índice físico que caiu (brkIdx), nada mais.
+      pcall(SetVehicleWheelRemoved, veh, brkIdx, true)
     end
     -- v2.4.14 AUDITORIA SEM DESMARQUE (decisão do dono, prova do infernus):
     -- a SESSÃO é a única verdade. A sonda (IsVehicleWheelBrokenOff/Removed)
