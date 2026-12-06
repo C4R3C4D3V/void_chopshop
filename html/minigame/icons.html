@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  .icon { position: absolute; width: 54px; height: 54px; margin: -27px;
+     will-change: transform; }
+  
+</style>
+</head>
+<body>
+<script>
+(function () {
+  const IMGS = {
+    wheel: 'img/icon_wheel.svg',
+    wrench: 'img/icon_wrench.svg',
+    torch: 'img/icon_torch.svg'
+  };
+  const els = {};
+  for (const k in IMGS) {
+    const i = document.createElement('img');
+    i.src = IMGS[k];
+    i.className = 'icon';
+    i.style.display = 'none';
+    document.body.appendChild(i);
+    els[k] = i;
+  }
+  const pool = [];
+  for (let i = 0; i < 24; i++) {
+    const e = document.createElement('img');
+    e.className = 'icon';
+    e.style.display = 'none';
+    document.body.appendChild(e);
+    pool.push(e);
+  }
+
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.action !== 'chopIcons') return;
+    const list = d.icons || [];
+    let used = 0;
+    for (const k in els) els[k].style.display = 'none';
+    for (let i = 0; i < pool.length; i++) {
+      const it = list[i];
+      const el = pool[i];
+      if (!it) { el.style.display = 'none'; continue; }
+      el.src = IMGS[it.t] || IMGS.wheel;
+      el.style.left = (it.x * 100) + '%';
+      el.style.top = (it.y * 100) + '%';
+      el.style.display = 'block';
+      used++;
+    }
+    // parafusos extras não usados escondidos
+    for (let i = used; i < pool.length; i++) pool[i].style.display = 'none';
+  });
+  window.parent.postMessage({ action: 'mgReady' }, '*');
+})();
+</script>
+</body>
+</html>

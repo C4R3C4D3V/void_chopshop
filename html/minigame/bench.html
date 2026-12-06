@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+  #app { display: none; width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 40%, rgba(30,20,44,.94) 0%, rgba(14,9,22,.97) 75%);
+    align-items: center; justify-content: center; flex-direction: column; }
+  #app.on { display: flex; }
+  .title { color: #ffd44f; font-weight: 700; letter-spacing: 3px; font-size: 16px;
+    text-shadow: 0 0 12px rgba(255,212,79,.35); margin-bottom: 4px; }
+  .sub { color: #b7a6d9; font-size: 11px; letter-spacing: 1px; margin-bottom: 22px; }
+  .cards { display: flex; gap: 26px; }
+  .card { width: 190px; padding: 22px 16px 16px; border-radius: 14px; cursor: pointer;
+    background: #1c1526; border: 2px solid #3a2c52; text-align: center;
+    transition: transform .12s, border-color .12s, box-shadow .12s; }
+  .card:hover { transform: translateY(-4px); border-color: #ffd44f;
+    box-shadow: 0 0 24px rgba(255,212,79,.25); }
+  .card img { width: 96px; height: 96px; }
+  .card h3 { color: #fff; font-size: 14px; margin-top: 10px; letter-spacing: 1px; }
+  .card p { color: #a08fc4; font-size: 10px; margin-top: 6px; line-height: 1.5; }
+  .card.owned { opacity: .8; cursor: pointer; border-color: #2f7a4a; }
+  .card .tag { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 10px;
+    font-size: 10px; letter-spacing: 1px; background: #2f7a4a; color: #d9ffe8; }
+  .card:not(.owned) .tag { background: #42305e; color: #cdb9f0; }
+  .esc { margin-top: 18px; color: #8a7aa8; font-size: 10px; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="title">BANCADA DE FERRAMENTAS</div>
+  <div class="sub">ESCOLHA UMA FERRAMENTA — UMA POR VEZ · CLIQUE DE NOVO PARA DEVOLVER</div>
+  <div class="cards">
+    <div class="card" id="c-wrench">
+      <img src="img/icon_wrench.svg">
+      <h3>CHAVE DE RODA</h3>
+      <p>Desmonta as RODAS (minigame dos parafusos) e solta o MOTOR</p>
+      <span class="tag">PEGAR</span>
+    </div>
+    <div class="card" id="c-torch">
+      <img src="img/icon_torch.svg">
+      <h3>MAÇARICO</h3>
+      <p>Corta PORTAS, CAPÔ e PORTA-MALA do veículo</p>
+      <span class="tag">PEGAR</span>
+    </div>
+  </div>
+  <div class="esc">ESC = SAIR</div>
+</div>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const RES = (typeof GetParentResourceName === 'function') ? GetParentResourceName() : 'void_chopshop';
+
+  function post(action, extra) {
+    window.parent.postMessage(Object.assign({ action: action }, extra || {}), '*');
+  }
+
+  document.getElementById('c-wrench').addEventListener('click', () => {
+    app.classList.remove('on');
+    post('chopBenchPick', { tool: 'wrench' }); // pega OU devolve
+  });
+  document.getElementById('c-torch').addEventListener('click', () => {
+    app.classList.remove('on');
+    post('chopBenchPick', { tool: 'torch' }); // pega OU devolve
+  });
+
+  document.addEventListener('selectstart', (e) => { if (app.classList.contains('on')) e.preventDefault(); });
+  document.addEventListener('dragstart', (e) => e.preventDefault());
+  document.addEventListener('keyup', (e) => {
+    if (e.key === 'Escape' && app.classList.contains('on')) {
+      app.classList.remove('on');
+      post('chopBenchClose');
+    }
+  });
+
+  window.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (d.action === 'mgPing') return;
+    if (d.action === 'chopBenchOpen') {
+      const cw = document.getElementById('c-wrench');
+      const ct = document.getElementById('c-torch');
+      const has = d.tool === 'wrench' || d.tool === 'torch';
+      cw.classList.toggle('owned', d.tool === 'wrench');
+      ct.classList.toggle('owned', d.tool === 'torch');
+      cw.querySelector('.tag').textContent = d.tool === 'wrench' ? 'DEVOLVER À BANCADA' : (has ? 'PEGAR (TROCA)' : 'PEGAR');
+      ct.querySelector('.tag').textContent = d.tool === 'torch' ? 'DEVOLVER À BANCADA' : (has ? 'PEGAR (TROCA)' : 'PEGAR');
+      app.classList.add('on');
+    } else if (d.action === 'chopBenchClose') {
+      app.classList.remove('on');
+    }
+  });
+  window.parent.postMessage({ action: 'mgReady' }, '*');
+})();
+</script>
+</body>
+</html>

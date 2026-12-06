@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+  #app { display: none; width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 42%, #22182e 0%, #100a1a 72%);
+    align-items: center; justify-content: center; flex-direction: column; }
+  #app.on { display: flex; }
+
+  .frame { text-align: center; }
+  .title { font-size: 15px; letter-spacing: 3px; color: #ffd44f; font-weight: 700;
+    text-shadow: 0 0 12px rgba(255,212,79,.35); margin-bottom: 4px; }
+  .sub { font-size: 11px; color: #b7a6d9; margin-bottom: 12px; letter-spacing: 1px; }
+
+  /* palco: SÓ o vão da roda — sem brilho/glow em volta, sem fundo */
+  .stage { position: relative; width: min(80vh, 660px); height: min(80vh, 660px);
+    margin: 0 auto; }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* hotspots dos parafusos — TAMANHO EXATO do anel vermelho da arte (~10,5%) */
+  .bolt { position: absolute; width: 10%; height: 10%; border-radius: 50%;
+    transform: translate(-50%,-50%); border: none; background: transparent;
+    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42"><text x="1" y="31" font-size="30">🔧</text></svg>') 6 8, pointer; }
+  /* porca metálica por cima (é ELA que desenrosca e some com fade) */
+  .bolt::before { content: ''; position: absolute; inset: 26%; border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, #e2e2e6 0%, #b3b3ba 32%, #7a7a83 60%, #40404a 100%);
+    box-shadow: inset 0 0 5px rgba(0,0,0,.75), inset 0 0 0 2px rgba(20,20,26,.9), 0 2px 6px rgba(0,0,0,.65); }
+  .bolt::after { content: ''; position: absolute; inset: -4%; border-radius: 50%;
+    border: 3px solid rgba(255,70,50,.0); transition: border-color .12s; }
+  .bolt:hover::after { border-color: rgba(255,90,60,.95);
+    box-shadow: 0 0 22px rgba(255,80,50,.6), inset 0 0 14px rgba(255,80,50,.4); }
+  .bolt.done { pointer-events: none; }
+  /* DESENROSCANDO: a porca gira, sobe, encolhe e some com fade */
+  .bolt.done::before { animation: unscrewNut .85s cubic-bezier(.4,.1,.4,1) forwards; }
+  .bolt.done::after  { animation: ringFade .85s forwards; }
+  @keyframes unscrewNut {
+    0%   { transform: rotate(0deg)   scale(1);    opacity: 1; }
+    25%  { transform: rotate(220deg) scale(1.1);  opacity: 1; }
+    60%  { transform: rotate(560deg) scale(.9) translateY(-16px); opacity: .6; }
+    100% { transform: rotate(900deg) scale(.45) translateY(-44px); opacity: 0; }
+  }
+  @keyframes ringFade {
+    0%   { border-color: rgba(255,90,60,.95); opacity: 1; }
+    100% { border-color: rgba(255,90,60,0);  opacity: 0; }
+  }
+
+  .title { font-size: 19px; letter-spacing: 4px; }
+  .sub { font-size: 13px; margin-bottom: 16px; }
+  .msg { height: 34px; margin-top: 14px; font-size: 16px; color: #ffd44f; letter-spacing: 2px; }
+  .bar { width: 420px; height: 9px; margin: 8px auto 0; background: #241a33; border-radius: 5px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffd44f, #fff0b3); transition: width .25s; }
+  .esc { margin-top: 12px; font-size: 12px; color: #8a7aa8; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="frame">
+    <div class="title" id="ttl">DESMONTAGEM DA RODA</div>
+    <div class="sub" id="sttl">USE A CHAVE — CLIQUE EM CADA PARAFUSO PARA SOLTÁ-LO</div>
+    <div class="stage">
+      <img id="wheelImg" src="img/wheel.png" alt="">
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="esc">ESC = CANCELAR</div>
+  </div>
+</div>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const wheelImg = document.getElementById('wheelImg');
+  const msg = document.getElementById('msg');
+  const fill = document.getElementById('fill');
+
+  // posições dos 5 anéis vermelhos MEDIDAS na arte (% do palco)
+  const POS = [
+    { x: 50.0, y: 41.1 },
+    { x: 38.4, y: 48.0 },
+    { x: 61.4, y: 48.3 },
+    { x: 42.4, y: 60.1 },
+    { x: 57.3, y: 60.1 }
+  ];
+
+  let done = 0, total = 5, finishing = false;
+  const RES = (typeof GetParentResourceName === 'function') ? GetParentResourceName() : 'void_chopshop';
+
+  // layout do MOTOR: 8 parafusos — 4 de cada lado (duas colunas)
+  function boltPositions(count, layout) {
+    if (layout === 'engine') {
+      const pos = [];
+      const xs = [32, 68];
+      for (const x of xs) {
+        for (let i = 0; i < count / 2; i++) pos.push({ x: x, y: 24 + i * 18 });
+      }
+      return pos;
+    }
+    return POS;
+  }
+
+  function build(d) {
+    d = d || {};
+    total = (parseInt(d.bolts, 10) > 0) ? parseInt(d.bolts, 10) : 5;
+    const layout = d.layout || 'wheel';
+    if (d.title) document.getElementById('ttl').textContent = d.title;
+    if (d.sub) document.getElementById('sttl').textContent = d.sub;
+    // no motor: sem imagem da roda (parafusos direto no painel escuro)
+    wheelImg.style.display = (layout === 'engine') ? 'none' : '';
+    done = 0; finishing = false;
+    document.querySelectorAll('.bolt').forEach(b => b.remove());
+    boltPositions(total, layout).forEach((p) => {
+      const b = document.createElement('button');
+      b.className = 'bolt';
+      b.style.left = p.x + '%';
+      b.style.top = p.y + '%';
+      b.addEventListener('click', () => hit(b));
+      app.querySelector('.stage').appendChild(b);
+    });
+    msg.textContent = 'PARAFUSOS: 0/' + total;
+    fill.style.width = '0%';
+  }
+
+  function hit(b) {
+    if (finishing || b.classList.contains('done')) return;
+    b.classList.add('done');
+    ++done;
+    msg.textContent = 'PARAFUSOS: ' + done + '/' + total;
+    fill.style.width = Math.round(done / total * 100) + '%';
+    if (done >= total) {
+      // fecha NA HORA — a roda/motor já vai para as mãos do personagem
+      finishing = true;
+      finish();
+    }
+  }
+
+  function finish() { post('chopWheelDone'); }
+  function abort() { post('chopWheelAbort'); }
+  function post(action) {
+    app.classList.remove('on');
+    window.parent.postMessage({ action: action }, '*');
+  }
+
+  document.addEventListener('keyup', (e) => { if (e.key === 'Escape' && app.classList.contains('on')) abort(); });
+  document.addEventListener('selectstart', (e) => { if (app.classList.contains('on')) e.preventDefault(); });
+  document.addEventListener('dragstart', (e) => e.preventDefault());
+
+  window.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (d.action === 'chopWheelGame') { build(d); app.classList.add('on'); }
+    else if (d.action === 'chopWheelClose') app.classList.remove('on');
+  });
+
+  // handshake: pai guarda a mensagem se chegou antes do load
+  window.parent.postMessage({ action: 'mgReady' }, '*');
+})();
+</script>
+</body>
+</html>

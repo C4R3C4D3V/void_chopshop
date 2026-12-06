@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>VOID CHOP SHOP — CHOPADMIN</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<iframe id="mg-frame" src="../minigame/wheel.html" style="display:none;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:9999"></iframe>
+<iframe id="cut-frame" src="../minigame/cut.html" style="display:none;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:10001"></iframe>
+<iframe id="engine-frame" src="../minigame/engine.html" style="display:none;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:10002"></iframe>
+<iframe id="icons-frame" src="../minigame/icons.html" style="display:none;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:9998;pointer-events:none"></iframe>
+<iframe id="bench-frame" src="../minigame/bench.html" style="display:none;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:10000"></iframe>
+<div id="chop" class="hidden">
+  <div class="chop-window">
+    <header class="chop-head">
+      <div class="chop-brand">
+        <span class="chop-logo"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M14.5 3 21 9.5l-4 1-6-6 3.5-1.5ZM4 14l7-7 6 6-7 7H4v-6Z"/></svg></span>
+        <div class="chop-titles"><h1>VOID CHOP SHOP</h1><span>CHOPADMIN · v2.2.0</span></div>
+      </div>
+      <div class="chop-headright">
+        <span class="chop-hint">TAB ‹ navegação › · ESC fecha</span>
+        <button id="chop-close" class="chop-btn ghost">FECHAR</button>
+      </div>
+    </header>
+    <div class="chop-body">
+      <nav id="chop-tabs" class="chop-tabs"></nav>
+      <main id="chop-content" class="chop-content"></main>
+    </div>
+    <footer class="chop-foot"><span id="chop-status">Pronto.</span><span class="chop-ver">VOID CHOP SHOP · STANDALONE</span></footer>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+  #app { display: none; width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 42%, #1c1430 0%, #0d0817 72%);
+    align-items: center; justify-content: center; flex-direction: column; }
+  #app.on { display: flex; }
+  .title { font-size: 20px; letter-spacing: 5px; color: #ffd44f; font-weight: 700; text-shadow: 0 0 14px rgba(255,212,79,.4); }
+  .sub { font-size: 13px; color: #b7a6d9; margin: 4px 0 10px; letter-spacing: 1px; }
+
+  /* ===== PALCO: foto do motor V8 em 2D CARTONIZADO ===== */
+  .stage { position: relative; width: min(88vw, 118vh * 1.83); max-width: 1060px; aspect-ratio: 1409 / 769;
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 0 0 3px rgba(255,212,79,.25), 0 18px 60px rgba(0,0,0,.6); }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    /* CARTONIZADO: satura, posteriza (SVG #toon) e dá contorno suave */
+    filter: url(#toon) saturate(1.3) contrast(1.08) brightness(1.12); }
+  .stage .vig { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 62%, rgba(10,6,20,.28) 100%); }
+
+  /* ===== PORCAS interativas sobre os dois bancos do motor ===== */
+  .nuts { position: absolute; inset: 0; }
+  .nut { position: absolute; width: 64px; height: 70px; margin: -35px 0 0 -32px; cursor: pointer; }
+  .nut svg { width: 100%; height: 100%; overflow: visible; }
+  .nut .hexbody { transition: transform .28s cubic-bezier(.3,.7,.4,1.1); transform-box: fill-box; transform-origin: center; }
+  .nut:hover .halo { opacity: 1; }
+  .nut .halo { transition: opacity .15s; opacity: 0; }
+  .nut.done { pointer-events: none; }
+  .nut.done .spin { animation: unscrew .9s cubic-bezier(.35,.1,.35,1) forwards; transform-box: fill-box; transform-origin: center; }
+  @keyframes unscrew {
+    0% { transform: rotate(0) scale(1); }
+    30% { transform: rotate(240deg) scale(1.12); }
+    65% { transform: rotate(560deg) scale(.85) translateY(-18px); opacity: .7; }
+    100% { transform: rotate(920deg) scale(.3) translateY(-46px); opacity: 0; }
+  }
+  .lbl { font: 700 13px Consolas, monospace; fill: #2c2925; text-anchor: middle; }
+
+  /* HUD */
+  .hud { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+  .msg { font-size: 16px; color: #ffd44f; letter-spacing: 2px; min-width: 230px; text-align: center; }
+  .bar { width: 380px; height: 10px; background: #241a33; border-radius: 6px; overflow: hidden;
+    box-shadow: inset 0 0 6px rgba(0,0,0,.6); }
+  .bar > i { display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffd44f, #fff0b3); transition: width .25s; }
+  .timer { font: 700 15px Consolas, monospace; color: #b7a6d9; min-width: 56px; }
+  .timer.low { color: #ff6b5e; }
+  .esc { margin-top: 10px; font-size: 12px; color: #8a7aa8; letter-spacing: 1px; }
+  svg.defs { position: absolute; width: 0; height: 0; }
+</style>
+</head>
+<body>
+<!-- filtros de CARTOONIZAÇÃO -->
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <filter id="toon">
+      <!-- posteriza (faixas discretas de tom = look cel-shade) + leve suavização -->
+      <feGaussianBlur stdDeviation="0.6" result="soft"/>
+      <feComponentTransfer in="soft" result="poster">
+        <feFuncR type="discrete" tableValues="0 .08 .17 .25 .33 .42 .5 .58 .67 .75 .83 .92 1"/>
+        <feFuncG type="discrete" tableValues="0 .08 .17 .25 .33 .42 .5 .58 .67 .75 .83 .92 1"/>
+        <feFuncB type="discrete" tableValues="0 .08 .17 .25 .33 .42 .5 .58 .67 .75 .83 .92 1"/>
+      </feComponentTransfer>
+      <feConvolveMatrix in="poster" order="3" preserveAlpha="true"
+        kernelMatrix="0 0 0 0 1 0 0 0 0" result="edge"/>
+      <feComposite in="poster" in2="edge" operator="over"/>
+    </filter>
+    <linearGradient id="nutGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f2f2f5"/><stop offset="30%" stop-color="#c4c4cc"/>
+      <stop offset="62%" stop-color="#8e8e99"/><stop offset="100%" stop-color="#4c4c57"/>
+    </linearGradient>
+    <radialGradient id="haloG">
+      <stop offset="0%" stop-color="rgba(255,90,60,.55)"/>
+      <stop offset="100%" stop-color="rgba(255,90,60,0)"/>
+    </radialGradient>
+  </defs>
+</svg>
+
+<div id="app">
+  <div class="title">REMOÇÃO DO MOTOR</div>
+  <div class="sub">CLIQUE 5 VEZES EM CADA PORCA PARA SOLTAR · 8 PORCAS</div>
+  <div class="stage">
+    <img src="img/engine_bay.png" alt="" draggable="false">
+    <div class="vig"></div>
+    <div class="nuts" id="nuts"></div>
+  </div>
+  <div class="hud">
+    <div class="msg" id="msg">PORCAS: 0/8</div>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="timer" id="timer">60s</div>
+  </div>
+  <div class="esc">ESC · CANCELAR</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var nutsG = document.getElementById('nuts');
+  var msg = document.getElementById('msg');
+  var fill = document.getElementById('fill');
+  var timerEl = document.getElementById('timer');
+  var TOTAL = 8, CLICKS = 5; // 5 cliques por porca (0.2 por clique)
+  var done = 0, running = false, finished = false;
+  var endAt = 0, tick = null;
+  var isTest = /[?&]test=true/.test(location.search);
+
+  // Quatro porcas em cada banco do V8, alinhadas aos parafusos visíveis na imagem.
+  // Coordenadas percentuais do palco (1409 × 769); cada lado é independente.
+  var POS = [
+    [33.4, 18], [31.5, 31], [30.8, 45], [34.5, 56],
+    [65.0, 18], [67.5, 31], [68.3, 45], [66.0, 56]
+  ];
+
+  function nuiPost(name, data) {
+    fetch('https://' + (window.GetParentResourceName ? GetParentResourceName() : 'void_chopshop') + '/' + name, {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify(data || {})
+    }).catch(function () {});
+  }
+
+  function makeNut(i) {
+    var d = document.createElement('div');
+    d.className = 'nut';
+    d.style.left = POS[i][0] + '%';
+    d.style.top = POS[i][1] + '%';
+    d.dataset.i = i;
+    d.innerHTML =
+      '<svg viewBox="0 0 74 82">' +
+        '<circle class="halo" cx="37" cy="41" r="34" fill="url(#haloG)"/>' +
+        '<g class="spin">' +
+          '<g class="hexbody">' +
+            '<polygon points="37,6 66,23 66,59 37,76 8,59 8,23" fill="url(#nutGrad)" stroke="#1c1a18" stroke-width="2.5"/>' +
+            '<polygon points="37,16 57,28 57,54 37,66 17,54 17,28" fill="rgba(0,0,0,.18)"/>' +
+            '<circle cx="37" cy="41" r="9.5" fill="#33302c"/>' +
+            '<text class="lbl" x="37" y="45.5">0.0</text>' +
+          '</g>' +
+        '</g>' +
+      '</svg>';
+    var clicks = 0, hex = d.querySelector('.hexbody'), lbl = d.querySelector('text');
+    function paint() {
+      lbl.textContent = (clicks / CLICKS).toFixed(1);
+      // giro fluido a cada clique (1/5 de volta por clique = 72°) + leve aperto de brilho
+      hex.style.transform = 'rotate(' + (clicks * 72) + 'deg)';
+      hex.style.filter = clicks > 0 ? 'brightness(' + (1 - (clicks / CLICKS) * 0.25) + ')' : '';
+    }
+    paint();
+    function hit(ev) {
+      ev.preventDefault();
+      if (!running || finished || clicks >= CLICKS) return;
+      clicks++;
+      paint();
+      if (clicks >= CLICKS) {
+        d.classList.add('done');
+        return true;
+      }
+      return false;
+    }
+    d._click = hit; // só DELEGAÇÃO (listener único no container, sem dupla contagem)
+    return d;
+  }
+
+  function place() {
+    while (nutsG.firstChild) nutsG.removeChild(nutsG.firstChild);
+    nutsG._list = [];
+    for (var i = 0; i < TOTAL; i++) {
+      var n = makeNut(i);
+      nutsG.appendChild(n);
+      nutsG._list.push(n);
+    }
+  }
+
+  function tickLoop() {
+    if (!running || finished) return;
+    var left = Math.max(0, endAt - Date.now());
+    timerEl.textContent = Math.ceil(left / 1000) + 's';
+    timerEl.className = left < 10000 ? 'timer low' : 'timer';
+    if (left <= 0) { fail(); return; }
+    tick = setTimeout(tickLoop, 250);
+  }
+
+  function open() {
+    done = 0; finished = false;
+    msg.textContent = 'PORCAS: 0/' + TOTAL;
+    fill.style.width = '0%';
+    endAt = Date.now() + 60000;
+    place();
+    running = true;
+    app.classList.add('on');
+    tickLoop();
+  }
+  function close() { running = false; if (tick) { clearTimeout(tick); tick = null; } app.classList.remove('on'); }
+  function win() { if (finished) return; finished = true; close(); nuiPost('chopEngineDone'); }
+  function fail() { if (finished) return; finished = true; close(); nuiPost('chopEngineAbort'); }
+
+  // clique em qualquer porca (via delegação — mais fluido, sem atraso de hover)
+  nutsG.addEventListener('mousedown', function (ev) {
+    var t = ev.target;
+    while (t && t !== nutsG && !t.classList.contains('nut')) t = t.parentNode;
+    if (!t || t === nutsG) return;
+    var hit = t._click;
+    if (hit && hit(ev)) {
+      done++;
+      msg.textContent = 'PORCAS: ' + done + '/' + TOTAL;
+      fill.style.width = Math.floor(done / TOTAL * 100) + '%';
+      if (done >= TOTAL) win();
+    }
+  });
+  nutsG.addEventListener('touchstart', function (ev) {
+    var t = ev.target;
+    while (t && t !== nutsG && !t.classList.contains('nut')) t = t.parentNode;
+    if (!t || t === nutsG) return;
+    var hit = t._click;
+    if (hit && hit(ev)) {
+      done++;
+      msg.textContent = 'PORCAS: ' + done + '/' + TOTAL;
+      fill.style.width = Math.floor(done / TOTAL * 100) + '%';
+      if (done >= TOTAL) win();
+    }
+  }, { passive: false });
+
+  document.addEventListener('keyup', function (e) { if (e.key === 'Escape' && app.classList.contains('on')) fail(); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.action === 'openMinigame' || d.action === 'chopEngineGame') open();
+    else if (d.action === 'chopEngineClose') close();
+  });
+
+  if (isTest) setTimeout(open, 400);
+  try { window.parent.postMessage({ action: 'mgReady' }, '*'); } catch (e) { /* standalone */ }
+})();
+</script>
+</body>
+</html>
