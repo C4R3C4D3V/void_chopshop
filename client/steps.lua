@@ -1822,9 +1822,36 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
       end
       brkIdx = ci
       if propObj or flipou then
-        flipou = flipou or ci
-        print(('^2[VCS][roda] ARRANCADA: alvo %d via native idx %d (confirmado)'):format(idx, ci))
-        break
+        -- v2.4.17 (prova final do F8 do dono: 'alvo 1 via native idx 3'):
+        -- a cascata confirmava a PRIMEIRA roda que caiu — mesmo lado, outra
+        -- PONTA (apertou na FR, caiu a RR) — e PARAVA. Agora a PONTA do prop
+        -- é conferida AQUI, dentro da cascata: nasceu na outra ponta = roda
+        -- errada → devolve (FixVehicleWheel), apaga o prop e CONTINUA pro
+        -- próximo candidato na MESMA apertada. TIROU A RODA X = SAI A RODA X
+        -- sem reapertar [E].
+        if propObj and wpos then
+          local ppcC = GetEntityCoords(propObj)
+          local pvcC = GetEntityCoords(veh)
+          local fvC2 = GetEntityForwardVector(veh)
+          local pfC2 = (ppcC.x - pvcC.x) * fvC2.x + (ppcC.y - pvcC.y) * fvC2.y
+          local wfC2 = (wpos.x - pvcC.x) * fvC2.x + (wpos.y - pvcC.y) * fvC2.y
+          if math.abs(pfC2) > 0.8 and ((pfC2 > 0) ~= (wfC2 > 0)) then
+            print(('^1[VCS][roda] PONTA-CASCATA: native %d caiu na PONTA %s mas o alvo é %s — DEVOLVENDO e tentando o próximo'):format(ci, (pfC2 > 0) and 'F' or 'R', (wfC2 > 0) and 'F' or 'R'))
+            pcall(FixVehicleWheel, veh, ci)
+            pcall(SetVehicleWheelRemoved, veh, ci, false)
+            pcall(SetEntityAsMissionEntity, propObj, true, true)
+            if DoesEntityExist(propObj) then DeleteEntity(propObj) end
+            brkIdx, propObj, flipou = nil, nil, nil
+          else
+            flipou = flipou or ci
+            print(('^2[VCS][roda] ARRANCADA: alvo %d via native idx %d (confirmado)'):format(idx, ci))
+            break
+          end
+        else
+          flipou = flipou or ci
+          print(('^2[VCS][roda] ARRANCADA: alvo %d via native idx %d (confirmado)'):format(idx, ci))
+          break
+        end
       else
         print(('^3[VCS][roda] idx %d sem sinal — próximo candidato'):format(ci))
       end
