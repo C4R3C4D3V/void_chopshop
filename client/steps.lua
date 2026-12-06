@@ -1323,6 +1323,24 @@ local function currentTorchOffset()
     or {}
 end
 
+-- v2.4.18: FAÍSCAS do maçarico (pedido do dono) — PTFX de solda na PONTA
+-- do prop enquanto o corte está rodando. Tip em espaço do PROP (tanque
+-- vertical, bico no topo ≈ z +0.28).
+local ptfxLoaded = nil
+local function torchSparks()
+  if not (heldTorch and DoesEntityExist(heldTorch)) then return end
+  if ptfxLoaded == nil then
+    RequestNamedPtfxAsset('scr_reconstructionaccident')
+    local t0 = GetGameTimer()
+    while not HasNamedPtfxAssetLoaded('scr_reconstructionaccident') and GetGameTimer() - t0 < 3000 do Wait(10) end
+    ptfxLoaded = HasNamedPtfxAssetLoaded('scr_reconstructionaccident')
+  end
+  if not ptfxLoaded then return end
+  UseParticleFxAssetNextCall('scr_reconstructionaccident')
+  local tip = GetOffsetFromEntityInWorldCoords(heldTorch, 0.0, 0.0, 0.28)
+  StartParticleFxNonLoopedAtCoords('scr_recon_sparks', tip.x, tip.y, tip.z, 0.0, 0.0, 0.0, 0.8, false, false, false)
+end
+
 -- a ferramenta na mão é a ÚLTIMA USADA (troca automática)
 local heldToolLog
 local function updateHeld(toolHeld)
@@ -2871,6 +2889,7 @@ local function cutBegin(netId, veh, def, pos)
     local myKey = def.key
     while cutGame and cutGame.def and cutGame.def.key == myKey do
       PlaySoundFrontend(-1, 'Drill', 'DLC_HEIST_FLEECA_SOUNDSET', true)
+      torchSparks() -- v2.4.18: faíscas saindo da ponta do maçarico
       Wait(320)
     end
   end)
@@ -3406,6 +3425,13 @@ RegisterCommand('testarcorte', function()
   torchHide()
   SendNUIMessage({ action = 'chopCutGame', len = 6.0, tol = 0.14, tentativas = 3, minQ = 40 })
   TriggerEvent('chop:client:notify', '~y~[TESTE] painel de corte aberto — ESC aborta')
+  -- v2.4.18: faíscas também no teste do corte
+  CreateThread(function()
+    while cutGame and cutGame.test do
+      torchSparks()
+      Wait(320)
+    end
+  end)
 end)
 
 -- ===============================================================
