@@ -461,7 +461,14 @@ local CANONICAL_WHEEL_BONES = {
 }
 
 -- retorna { bone = physicsIdx } para as rodas ATIVAS do veiculo
+-- v2.4.20: MAPA CONGELADO (prova do F8 do dono: AVALIA muda a cada roda
+-- removida — 'wheel_rf->0' com a esquerda fora — porque o bone RENOMEIA
+-- quando a roda quebra). O mapa é computado UMA VEZ com o carro INTEIRO
+-- (todos os bones vivos = posição certa de cada um) e fica travado pro
+-- resto da sessão. Fallback/hide/visual usam o mapa CONFIÁVEL.
+local wheelMapFrozen = {}
 local function buildBonePhysicsMap(veh)
+  if wheelMapFrozen[veh] then return wheelMapFrozen[veh] end
   local okNW, nW = pcall(GetVehicleNumberOfWheels, veh)
   if not okNW or not nW or nW < 1 then return nil end
   local vc = GetEntityCoords(veh)
@@ -896,6 +903,10 @@ end)
 RegisterNetEvent('chop:client:stepSync', function(data)
   if not data or type(data.netId) ~= 'number' then return end
   if data.step == 'done' or data.step == 'cancel' then
+    do
+      local vehC = NetworkGetEntityFromNetworkId(data.netId)
+      if vehC and vehC ~= 0 then wheelMapFrozen[vehC] = nil end
+    end
     if cutGame and cutGame.netId == data.netId and cutCleanup then cutCleanup(true) end
     if pendingCut and pendingCut.netId == data.netId then
       TriggerServerEvent('chop:server:cutRelease', pendingCut.netId, pendingCut.idx)
@@ -944,6 +955,18 @@ RegisterNetEvent('chop:client:stepSync', function(data)
   CreateThread(function()
     Wait(200)
     ensureJackStands(data.netId)
+    -- v2.4.20: congela o mapa de bones com o carro INTEIRO (integro = confiável)
+    local vehF = NetworkGetEntityFromNetworkId(data.netId)
+    if vehF and vehF ~= 0 and DoesEntityExist(vehF) then
+      local todasVivas = true
+      for i = 0, ((select(2, pcall(GetVehicleNumberOfWheels, vehF)) or 4) - 1) do
+        if not wheelPhysicallyPresent(vehF, i) then todasVivas = false; break end
+      end
+      if todasVivas and not wheelMapFrozen[vehF] then
+        wheelMapFrozen[vehF] = buildBonePhysicsMap(vehF)
+        print('^3[VCS][roda] MAPA CONGELADO (carro inteiro)^7')
+      end
+    end
   end)
 end)
 
@@ -1810,6 +1833,11 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
     end
   end
   local brkIdx, flipou, propObj = cands[1] or idx, nil, nil
+  -- v2.4.20 (prova do F8 do dono): a roda caída ROLA no chão — 450ms depois
+  -- ela já andou metros e a PONTA mentia ('native 2 caiu na PONTA F' para um
+  -- alvo traseiro). A prova usa a posição de NASCIMENTO, capturada na hora
+  -- em que o prop é detectado no pool.
+  local propSpawnPos = nil
   print(('^3[VCS][roda] alvo %d (%s) · candidatos %s'):format(idx, tostring(boneAlvo), table.concat(cands, ',')))
   for _, ci in ipairs(cands) do
     if not DoesEntityExist(veh) then break end
@@ -1832,7 +1860,9 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
             for _, obj in ipairs(pool2) do
               if not before[obj] and DoesEntityExist(obj) and not IsEntityAttached(obj)
                 and #(GetEntityCoords(obj) - vcc) < 7.0 then
-                propObj = obj; break
+                propObj = obj
+                propSpawnPos = GetEntityCoords(obj) -- posição de NASCIMENTO
+                break
               end
             end
           end
@@ -1848,7 +1878,7 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
         -- próximo candidato na MESMA apertada. TIROU A RODA X = SAI A RODA X
         -- sem reapertar [E].
         if propObj and wpos then
-          local ppcC = GetEntityCoords(propObj)
+          local ppcC = propSpawnPos or GetEntityCoords(propObj)
           local pvcC = GetEntityCoords(veh)
           local fvC2 = GetEntityForwardVector(veh)
           local pfC2 = (ppcC.x - pvcC.x) * fvC2.x + (ppcC.y - pvcC.y) * fvC2.y
@@ -1883,9 +1913,9 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
   -- a dianteira (a roda na mão é outro prop, do carry).
   -- v2.4.16: a posição do prop é CAPTURADA ANTES da deleção — a prova de
   -- PONTA usa essa coordenada (depois de apagar, DoesEntityExist = false)
-  local propPos = nil
+  local propPos = propSpawnPos
   if propObj and DoesEntityExist(propObj) then
-    local pc = GetEntityCoords(propObj)
+    local pc = propPos or GetEntityCoords(propObj)
     propPos = pc
     local ds = {}
     for _, wheel in ipairs(wheelList(veh, d.wheelIndices)) do
