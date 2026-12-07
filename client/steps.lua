@@ -2597,23 +2597,44 @@ RegisterNetEvent('chop:client:engineCarry', function(d)
       end
       if not srcPed or srcPed == 0 or not DoesEntityExist(srcPed)
         or engineVisualGen[netId] ~= visualGen then return end
-      -- NA MÃO: apaga o motor do chão e prende o prop no participante (carry_box).
+      -- v2.4.47 (DICA DO DONO): usa O MESMO PROP que nasceu no chão —
+      -- só MUDA pra mão (attach) e ele segue o player; ao entregar ele
+      -- some (engineStored já o apaga). Sem criar prop novo = nunca mais
+      -- invisível: o prop que VOCÊ VIU cair é o que fica na mão.
       local groundObj = enginePropObj[netId]
-      if groundObj and DoesEntityExist(groundObj) then DeleteEntity(groundObj) end
-      enginePropObj[netId] = nil
-      engineGroundPos[netId] = nil
       local oldHand = engineHandObj[netId]
-      if oldHand and DoesEntityExist(oldHand) then DeleteEntity(oldHand) end
+      if oldHand and DoesEntityExist(oldHand) and oldHand ~= groundObj then DeleteEntity(oldHand) end
       engineHandObj[netId] = nil
       local eh = (SCfg and SCfg.engineHandPose) or {}
-      local handObj = attachEngineCarryProp(srcPed, eh)
-      if handObj and engineVisualGen[netId] == visualGen then
-        engineHandObj[netId] = handObj
-        print(('^2[VCS][motor] prop NA MÃO criado (%s)^7'):format(tostring((SCfg and SCfg.engineModel) or 'prop_car_engine_01')))
-      elseif handObj and DoesEntityExist(handObj) then
-        DeleteEntity(handObj)
-      else
-        print(('^1[VCS] Não foi possível criar o motor carregado (netId %s).^7'):format(tostring(netId)))
+      local handObj = nil
+      if groundObj and DoesEntityExist(groundObj) and engineVisualGen[netId] == visualGen then
+        FreezeEntityPosition(groundObj, false)
+        pcall(SetEntityCollision, groundObj, false, false)
+        SetEntityVisible(groundObj, true, false)
+        pcall(ResetEntityAlpha, groundObj)
+        handObj = attachExisting(groundObj, 60309,
+          eh.x or 0.10, eh.y or 0.15, eh.z or 0.30, eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, nil)
+        if handObj then
+          enginePropObj[netId] = nil
+          engineGroundPos[netId] = nil
+          engineHandObj[netId] = handObj
+          print('^2[VCS][motor] MESMO prop do chão agora está NA MÃO (attach)^7')
+        end
+      end
+      if not handObj then
+        -- fallback: prop novo SÓ se o do chão se perdeu
+        if groundObj and DoesEntityExist(groundObj) then DeleteEntity(groundObj) end
+        enginePropObj[netId] = nil
+        engineGroundPos[netId] = nil
+        handObj = attachEngineCarryProp(srcPed, eh)
+        if handObj and engineVisualGen[netId] == visualGen then
+          engineHandObj[netId] = handObj
+          print(('^2[VCS][motor] prop NA MÃO criado (%s)^7'):format(tostring((SCfg and SCfg.engineModel) or 'prop_car_engine_01')))
+        elseif handObj and DoesEntityExist(handObj) then
+          DeleteEntity(handObj)
+        else
+          print(('^1[VCS] Não foi possível criar o motor carregado (netId %s).^7'):format(tostring(netId)))
+        end
       end
       playCarryAnim(srcPed)
     end)

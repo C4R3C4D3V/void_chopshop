@@ -434,7 +434,7 @@
           <div class="chop-field"><label>Job do desmanche (framework)</label><input id="gn-chopjob" value="${esc(g.chopJob||'chopshop')}" style="font-family:Consolas,monospace"></div>
           <div class="chop-field" style="grid-column:1/-1"><label>Bloqueio DONO/FAC (anti-desmanche do próprio carro e da fac)</label><button id="gn-ownerblock" data-act="toggleOwnerBlock" data-on="${g.ownerBlock===false?'0':'1'}" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--line);background:${g.ownerBlock===false?'#3a1220':'#123a22'};color:var(--txt);font-size:11px;font-weight:700;cursor:pointer">${g.ownerBlock===false?'DESLIGADO — dono/FAC PODE desmanchar':'LIGADO — dono/FAC NÃO pode desmanchar'}</button></div>
           <div class="chop-field" style="grid-column:1/-1"><label>Bloqueio de GRINGO (veículos de NPC padrão do GTA V)</label><button id="gn-npcblock" data-act="toggleNpcBlock" data-on="${g.npcBlock===true?'1':'0'}" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--line);background:${g.npcBlock===true?'#123a22':'#3a1220'};color:var(--txt);font-size:11px;font-weight:700;cursor:pointer">${g.npcBlock===true?'LIGADO — GRINGO NÃO pode desmanchar':'DESLIGADO — GRINGO PODE desmanchar'}</button></div>
-          <div class="chop-field"><label>Método de pagamento</label><select id="ec-method"><option value="cash" ${e.payoutMethod!=='dirty'?'selected':''}>Dinheiro em mãos</option><option value="dirty" ${e.payoutMethod==='dirty'?'selected':''}>Dinheiro sujo</option></select></div>
+          <div class="chop-field"><label>Método de pagamento</label><select id="ec-method"><option value="cash" ${e.payoutMethod==='cash'?'selected':''}>Dinheiro em mãos</option><option value="bank" ${e.payoutMethod==='bank'?'selected':''}>Banco</option><option value="dirty" ${e.payoutMethod==='dirty'?'selected':''}>Dinheiro sujo</option></select></div>
           <div class="chop-field"><label>Item de dinheiro sujo (vRP/Creative/QBCore/Qbox)</label><input id="ec-dirtyitem" value="${esc(e.dirtyMoneyItem||'markedbills')}" maxlength="64" style="font-family:Consolas,monospace"></div>
           <div class="chop-field"><label>Carro: % catálogo</label><input id="ec-carpct" type="number" min="0" max="100" step="0.5" value="${((e.valCarro?.pct ?? 0.12)*100).toFixed(1)}"></div>
           <div class="chop-field"><label>Carro: mín / máx ($)</label><div style="display:flex;gap:6px"><input id="ec-carmin" type="number" step="100" value="${e.valCarro?.min ?? 3000}" style="width:100px;background:#0e0917;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:6px 8px;text-align:right"><input id="ec-carmax" type="number" step="100" value="${e.valCarro?.max ?? 60000}" style="width:100px;background:#0e0917;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:6px 8px;text-align:right"></div></div>
@@ -519,6 +519,7 @@
 
     c.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => {
       const act = b.dataset.do;
+      const btnEl = b; -- v2.4.47: o botão clicado (pra achar o input vizinho)
       try {
         if (act === 'reload') { post('chopRefresh'); return; }
 
@@ -645,7 +646,13 @@
         }
         if (act === 'saveDefault') { save('vehicles', { default: num($('#cat-default').value, D.vehicles.default), values: D.vehicles.values }); return; }
         if (act === 'searchModels') {
-          const q = ($('#cat-search').value||'').trim().toLowerCase();
+          -- v2.4.47: HAVIA 2 inputs com o MESMO id (um em cada aba) — o JS
+          -- lia só o PRIMEIRO (vazio) e acusava '2 letras' mesmo com texto
+          -- digitado (prova do dono: 'nissan' recusado). Agora lê o input
+          -- VIZINHO ao botão clicado.
+          const wrapSearch = btnEl.closest('.chop-search');
+          const inp = (wrapSearch && wrapSearch.querySelector('input')) || $('#cat-search');
+          const q = ((inp && inp.value) || '').trim().toLowerCase();
           if (q.length < 2) { toast(false, 'Digite pelo menos 2 letras para buscar.'); return; }
           const out = $('#cat-search-out');
           out.innerHTML = '<div class="chop-note">Buscando no servidor…</div>';

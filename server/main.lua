@@ -169,7 +169,9 @@ local function migrate()
     E.xp.xpPerChop, E.xp.bonusPorLevel = 1, 0.01
     -- Compatibilidade: estes campos antigos não participam mais do cálculo de EXP.
     E.xp.gainFactor, E.xp.xpBonusFast, E.xp.xpBonusFav, E.xp.fastSec, E.xp.xpBonusCart = nil, nil, nil, nil, nil
-    E.payoutMethod = E.payoutMethod == 'dirty' and 'dirty' or 'cash'
+    -- v2.4.47 (dono: 3 formas de pagar): mão · banco · sujo — 'bank' não é
+    -- mais convertido em silêncio para cash
+    if E.payoutMethod ~= 'dirty' and E.payoutMethod ~= 'bank' then E.payoutMethod = 'cash' end
     E.motorShare = tonumber(E.motorShare) or 60 -- motor = % do valor do veículo
   end
   local p = Cfg.points

@@ -743,7 +743,8 @@ local function finalize(netId, finalActor)
     local totalBonusPct = facPct + persPct + tunPct
     pay = math.floor(pay * (1.0 + totalBonusPct / 100.0))
     if pay > 0 then
-      local method = econ.payoutMethod == 'dirty' and 'dirty' or 'cash'
+      -- v2.4.47 (dono: 3 formas): mão (cash) · banco (bank) · sujo (dirty)
+      local method = (econ.payoutMethod == 'dirty' or econ.payoutMethod == 'bank') and econ.payoutMethod or 'cash'
       local payCallOk, payResult, info = pcall(VCS.pay, pilot, pay, method, econ.dirtyMoneyItem)
       local okPay = payCallOk and payResult == true
       if not payCallOk then info = payResult end
@@ -770,7 +771,10 @@ local function finalize(netId, finalActor)
         })
       else
         print(('^1[VCS] Falha no pagamento do piloto %s: %s^7'):format(tostring(pilot), tostring(info)))
-        notify(pilot, '~r~Falha ao processar o pagamento; avise um administrador.')
+        -- v2.4.47 (regra 16): o MOTIVO aparece na tela, nunca silêncio
+        notify(pilot, ('~r~Falha no pagamento (%s): ~w~%s'):format(
+          econ.payoutMethod == 'dirty' and 'sujo' or econ.payoutMethod == 'bank' and 'banco' or 'mão',
+          tostring(info or 'desconhecida')))
       end
       if xpSaved then
         notify(pilot, ('~w~XP FAC: ~y~+1~w~ · total %d · nível %d (bônus +%d%% p/ todos)'):format(expTotal, newLvl, facPct))

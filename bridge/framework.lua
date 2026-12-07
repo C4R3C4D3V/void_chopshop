@@ -192,6 +192,34 @@ if IsDuplicityVersion() then
             end
           end
         end
+        -- v2.4.47: FALLBACK de item sujo — configurado → markedbills → dollars
+        -- (o pagamento não pode falhar por nome de item; a base varia)
+        for _, item in ipairs({ dirtyItem, 'markedbills', 'dollars' }) do
+          if item and item ~= '' then
+            if vrpApi then
+              for _, name in ipairs(itemMethods) do
+                if type(vrpApi[name]) == 'function' then
+                  local okF, resF = pcall(vrpApi[name], uid, item, amount, true)
+                  if okF then
+                    if resF == false then return false, 'inventário sem espaço para o dinheiro sujo' end
+                    return true, method
+                  end
+                end
+              end
+            end
+            for _, res in ipairs({ creativeResource, 'creative', 'creative_lib', 'vrp' }) do
+              if res and GetResourceState(res) == 'started' then
+                for _, name in ipairs(itemMethods) do
+                  local okF, resF = pcall(function() return exports[res][name](uid, item, amount, true) end)
+                  if okF then
+                    if resF == false then return false, 'inventário sem espaço para o dinheiro sujo' end
+                    return true, method
+                  end
+                end
+              end
+            end
+          end
+        end
         return false, 'API de item sujo não disponível; configure giveInventoryItem/generateItem ou o hook recompensa'
       elseif method == 'bank' then
         if vrpApi and type(vrpApi.giveBankMoney) == 'function' then
