@@ -17,7 +17,10 @@
 14. **A SESSÃO DO SERVIDOR é a única verdade** — placar/estado de rodas, peças
     e motor vêm de `steps[netId]` no servidor; cache do cliente não decide
     (v2.4.6: a sonda do cliente mente em add-on).
-15. **Crédito INTEGRAL na entrega** — sem os 90% (v2.4.4, decisão do dono).
+15. **CONTAGEM DAS PEÇAS ≥ 90% do VALOR ESTIMADO do carro** — a soma do que
+    se paga em rodas/peças/motor tem que bater PELO MENOS 90% do valor
+    estimado do veículo; bate 100% SÓ se o player ou a FAC tiver bônus de
+    QUALIDADE vinculado ao sistema de EXP.
 16. **MAPA CONGELADO por sessão** — o mapa de bones (rodas/peças/motor) é
     capturado no INÍCIO da sessão com o carro inteiro e não muda no meio
     (v2.4.20: AVALIA de bones mente com carro pendendo/renomeando bones).
