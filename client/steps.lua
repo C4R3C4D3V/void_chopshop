@@ -236,13 +236,32 @@ local function discCircle(tipo, x, y, zRef, size, oculto)
   discAt(x, y, zRef, size, c[1], c[2], c[3], c[4], oculto)
 end
 
--- v2.4.38: seta DUPLA — DrawMarker (formato clássico) + '▼' em tela
--- (sempre visível mesmo quando o marker é tapado por prop/carro)
-local function drawPointer(x, y, z)
+-- v2.4.40: SETA DE VERDADE — o '▼' NÃO EXISTE na fonte do GTA (desenhava
+-- como quadradinho vazio, prova do print do dono na armazenagem). Agora a
+-- seta é feita com TRIÂNGULOS DrawPoly em tela (não depende de fonte) + o
+-- DrawMarker clássico por baixo. Cor segue o círculo (dourado/verde/…).
+local function drawArrowAt(x, y, z, rr, gg, bb)
+  local on, sx, sy = World3dToScreen2d(x, y, z)
+  if not on then return end
+  local w, h = 0.016, 0.024          -- tamanho na TELA (mesmo de longe)
+  local sw, sh = w * 0.36, h * 0.5
+  local cy = sy - h * 0.45
+  local lx, rx2 = sx - sw, sx + sw
+  local ty, by = cy, cy + sh
+  -- corpo da seta (retângulo = 2 triângulos)
+  DrawPoly(lx, ty, lx, by, rx2, ty, rr, gg, bb, 235)
+  DrawPoly(lx, by, rx2, by, rx2, ty, rr, gg, bb, 235)
+  -- ponta (triângulo invertido)
+  local hw = w * 0.62
+  DrawPoly(sx - hw, by, sx, by + h * 0.5, sx + hw, by, rr, gg, bb, 235)
+end
+
+local function drawPointer(x, y, z, rr, gg, bb)
   local bob = 0.85 + math.sin((GetGameTimer() % 2000) / 2000 * math.pi * 2) * 0.12
+  rr, gg, bb = rr or 255, gg or 212, bb or 71
   DrawMarker(2, x, y, z + bob, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.30, 0.30, 0.30,
-    255, 212, 71, 220, false, true, 2, false, nil, nil, false)
-  drawTxt3D(x, y, z + bob, '▼', 0.5)
+    rr, gg, bb, 220, false, true, 2, false, nil, nil, false)
+  drawArrowAt(x, y, z + bob, rr, gg, bb)
 end
 
 local function loadModel(hash)
@@ -3520,21 +3539,9 @@ CreateThread(function()
           end
           if #(pc - bp) > 15.0 then return end -- círculo da armazenagem visível até 15m
           discCircle('store', bp.x, bp.y, bp.z, 0.55)
-          -- SETA VERDE em cima do ponto (v2.4.36: em TELA — nunca escondida)
-          local bobG = 0.85 + math.sin((GetGameTimer() % 2000) / 2000 * math.pi * 2) * 0.12
-          do
-            local onG, gx, gy = World3dToScreen2d(bp.x, bp.y, bp.z + bobG)
-            if onG then
-              SetTextFont(4)
-              SetTextScale(0.55, 0.55)
-              SetTextColour(90, 255, 120, 220)
-              SetTextCentre(true)
-              SetTextOutline()
-              BeginTextCommandDisplayText('STRING')
-              AddTextComponentSubstringPlayerName('▼')
-              EndTextCommandDisplayText(gx, gy)
-            end
-          end
+          -- SETA VERDE em cima do ponto (v2.4.40: triângulos em tela —
+          -- o '▼' da fonte do GTA era um quadradinho vazio)
+          drawPointer(bp.x, bp.y, bp.z, 90, 255, 120)
           if #(pc - bp) < 2.6 then
             drawTxt3D(bp.x, bp.y, bp.z + 0.8, '[E] ENTREGAR NA ARMAZENAGEM', 0.45)
             if IsControlJustPressed(0, 38) then
