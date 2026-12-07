@@ -3240,23 +3240,25 @@ StepsOne = function(netId, s, ped, pc)
             -- (fica logo após a thread do DEPÓSITO no fim do arquivo)
 
             -- =============================================================
-            -- MOTOR (v2.4.29 — REFEITO, decisão do dono)
-            -- O motor é 100% VISUAL (sem bone) e fica travado ENQUANTO o
-            -- painel de acesso está no lugar:
-            --   · motor FRENTE = CAPÔ · motor TRASEIRO = PORTA-MALA
-            --   · painel NO LUGAR  → círculo de motor TRAVADO na posição
-            --     ("corte o CAPÔ/PORTA-MALA com o maçarico")
-            --   · painel CORTADO   → NA HORA libera o círculo azul + ícone +
-            --     [E] NO MESMO LUGAR do círculo do painel — só exige a CHAVE
-            --     DE RODA na mão → minigame dos 8 parafusos (MANTIDO)
-            --   · parafusos saídos → motor CAI NO CHÃO na FRENTE ou TRASEIRA
-            --     do carro (engineDropPos, fluxo já existente)
+            -- MOTOR (v2.4.34 — decisão FINAL do dono)
+            -- O motor é 100% VISUAL (sem bone) e é a ÚLTIMA função: SÓ libera
+            -- com o carro TODO depenado — TODAS as RODAS + TODAS as PEÇAS +
+            -- o PAINEL DE ACESSO (motor FRENTE = CAPÔ · motor TRASEIRO =
+            -- PORTA-MALA) fora. Enquanto falta qualquer coisa, o círculo
+            -- aparece NA POSIÇÃO do motor TRAVADO e o jogo DIZ o que falta
+            -- (regra 16). Liberado = círculo azul + [E] + CHAVE na mão →
+            -- minigame dos 8 parafusos (MANTIDO) → motor CAI NO CHÃO na
+            -- FRENTE ou TRASEIRA do carro.
             -- =============================================================
             local engineReady = false
             local accessKey = s.engineRear and 'trunk' or 'hood'
             local apAcc = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[accessKey])
             local painelOk = (not apAcc) or (s.parts and s.parts[accessKey] == true)
-            engineReady = painelOk
+            local wt3, wn3 = 0, (s.wheelCount or 4)
+            for _, w3 in pairs(s.wheels or {}) do if w3 then wt3 = wt3 + 1 end end
+            local pt3, pn3 = 0, (s.partsTotal or 0)
+            for _, p3 in pairs(s.parts or {}) do if p3 then pt3 = pt3 + 1 end end
+            engineReady = (wt3 >= wn3) and (pt3 >= pn3) and painelOk
             local ep = enginePanelAnchor(veh, s.engineRear == true)
             if s.hasEngine ~= false and not s.engineOut and not s.carrying and ep and #(pc - GetEntityCoords(veh)) < 15.0 then
               -- DIAGNÓSTICO (1x/3s): prova do gate no F8 do dono
@@ -3264,17 +3266,28 @@ StepsOne = function(netId, s, ped, pc)
                 engDbgT = GetGameTimer() + 3000
                 local wD, nD = 0, (s.wheelCount or 4)
                 for _, wD2 in pairs(s.wheels or {}) do if wD2 then wD = wD + 1 end end
-                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s painel=%s(%s) rodas=%s/%s dPainel=%s dCarro=%s^7'):format(
+                local pD2, nD2 = 0, (s.partsTotal or 0)
+                for _, pD3 in pairs(s.parts or {}) do if pD3 then pD2 = pD2 + 1 end end
+                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s painel=%s(%s) rodas=%s/%s pecas=%s/%s pronto=%s dPainel=%s dCarro=%s^7'):format(
                   tostring(wrenchOk), tostring(torchOk), tostring(s.engineOut), tostring(s.carrying),
-                  tostring(accessKey), tostring(painelOk), tostring(wD), tostring(nD),
+                  tostring(accessKey), tostring(painelOk), tostring(wD), tostring(nD), tostring(pD2), tostring(nD2), tostring(engineReady),
                   string.format('%.1f', #(pc - ep)), string.format('%.1f', #(pc - GetEntityCoords(veh)))))
               end
+              -- v2.4.34: TRAVADO mostra o PRIMEIRO que falta (rodas → peças → painel)
               if not painelOk then
-                -- TRAVADO: o painel de acesso (capô/porta-mala) ainda está no carro
+                -- o painel de acesso (capô/porta-mala) ainda está no carro
                 discCircle('motor', ep.x, ep.y, ep.z, 0.5)
                 drawTxt3D(ep.x, ep.y, ep.z + 0.6,
                   s.engineRear and '~r~MOTOR TRAVADO: corte o ~y~PORTA-MALA~r~ com o maçarico'
                     or '~r~MOTOR TRAVADO: corte o ~y~CAPÔ~r~ com o maçarico', 0.42)
+              elseif wt3 < wn3 then
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                drawTxt3D(ep.x, ep.y, ep.z + 0.6,
+                  ('~r~MOTOR TRAVADO: tire TODAS as RODAS ~w~(%d/%d)'):format(wt3, wn3), 0.42)
+              elseif pt3 < pn3 then
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                drawTxt3D(ep.x, ep.y, ep.z + 0.6,
+                  ('~r~MOTOR TRAVADO: falta(m) ~y~%d peça(s)~r~ no carro'):format(pn3 - pt3), 0.42)
               elseif wrenchOk then
                 -- LIBERADO: painel fora + CHAVE na mão → círculo azul + [E]
                 discCircle('motor', ep.x, ep.y, ep.z, 0.5)

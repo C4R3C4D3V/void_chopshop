@@ -1320,6 +1320,16 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     -- SEM CARRINHO: o motor sai do carro (após TODAS rodas + peças) e CAI NO CHÃO
     -- na frente do carro (sem colisão). O player pega NA MÃO (carry_box) e leva
     -- até o ARMAZENAMENTO DO MOTOR ([E]) — sem dano/pena de carreira.
+    -- v2.4.34 (decisão FINAL do dono): motor = ÚLTIMA função — só libera com
+    -- o carro TODO depenado: TODAS as RODAS + TODAS as PEÇAS (+ painel acima).
+    do
+      local wt, wn = 0, (s.wheelCount or 4)
+      for _, w in pairs(s.wheels or {}) do if w then wt = wt + 1 end end
+      local pt, pn = 0, (s.partsTotal or 0)
+      for _, p in pairs(s.parts or {}) do if p then pt = pt + 1 end end
+      if wt < wn then notify(src, ('~r~Tire TODAS as RODAS antes de soltar o motor ~w~(%d/%d)'):format(wt, wn)); return end
+      if pt < pn then notify(src, ('~r~Falta(m) ~y~%d peça(s)~r~ antes de soltar o motor.'):format(pn - pt)); return end
+    end
     if not (s.wrench[src] or s.tool[src] == 'wrench') then notify(src, '~r~Pegue a CHAVE DE RODA (WRENCH) na bancada para soltar o motor.'); return end
     if s.carrying[src] then
       notify(src, '~y~Guarde o que está carregando primeiro.'); return
