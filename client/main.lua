@@ -500,19 +500,21 @@ CreateThread(function()
                           local ep0 = GetWorldPositionOfEntityBone(vehP, eb0)
                           if ep0 then
                             local fv0 = GetEntityForwardVector(vehP)
-                            -- v2.4.25: SINAL PURO (não mais metade da dimensão do
-                            -- modelo, que quebra em addon com bound inflado):
-                            -- bone do motor ATRÁS do centro (proj < -0.5m) = traseiro
+                            -- v2.4.25: SINAL PULO (não mais metade da dimensão do
+                            -- modelo, que quebra em addon com bound inflado)
                             local proj0 = (ep0.x - vehicleCoords.x) * fv0.x + (ep0.y - vehicleCoords.y) * fv0.y
                             engineRear = proj0 < -0.5
-                            print(('^3[VCS][MOTOR-BONE] %s · bones=%d bone1=%s proj=%.2f -> %s^7'):format(
-                              tostring(vn or '?'), #engineBones, tostring(engineBones[1]), proj0, engineRear and 'TRASEIRO (trunk)' or 'FRENTE (hood)'))
                           end
                         end
-                      else
-                        -- v2.4.25: SEM bone de motor — nunca silencioso (regra 16)
-                        print('^3[VCS][MOTOR-BONE] NENHUM bone de motor achado neste modelo -> acesso FRENTE (hood)^7')
                       end
+                      -- v2.4.26 (decisão do dono: motor é 100% VISUAL, sem bone):
+                      -- a decisão vem da LISTA DE MOTORES TRASEIROS (config_motores.lua,
+                      -- editável pelo dono) — o bone só reforça quando existe.
+                      if VCS_ENGINE_IS_REAR then engineRear = VCS_ENGINE_IS_REAR(vehP) end
+                      print(('^3[VCS][MOTOR-BONE] %s · bones=%d -> %s (lista/bone)%s^7'):format(
+                        tostring(vn or '?'), #engineBones,
+                        engineRear and 'TRASEIRO (trunk)' or 'FRENTE (hood)',
+                        #engineBones == 0 and ' · modelo SEM bone de motor (motor visual)' or ''))
                       local hasEngineBone = GetEntityBoneIndexByName(vehP, 'engine') ~= -1
                       local wheelBones = {
                         { 'wheel_lf', 'lf' }, { 'wheel_rf', 'rf' },

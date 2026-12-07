@@ -4,10 +4,11 @@ lua54 'yes'
 
 author 'VOID — autoral e independente'
 description 'VOID CHOP SHOP v2.0.0 — desmanche de veículos terrestres (Standalone, multi-framework)'
-version '2.4.25'
+version '2.4.26'
 
 shared_scripts {
   'config.lua',
+  'config_motores.lua',
   'bridge/framework.lua',
 }
 

@@ -310,19 +310,12 @@ local function engineDropPos(veh, ei)
   -- SEM bone (motor é sempre visual): cai na FRENTE, no chão.
   local vc0 = GetEntityCoords(veh)
   local f0 = GetEntityForwardVector(veh)
-  -- v2.4.25: TESTE DE TRASEIRO POR SINAL (não mais por dimensão do modelo):
-  -- bone do motor claramente ATRÁS do centro (proj < -0.5m) = motor traseiro.
-  -- A dimensão do modelo quebrada (addon com bound inflado) mandava o ponto
-  -- de queda 20m+ pra frente (prova do dono: d=23.8 com ele ENCOSTADO no
-  -- carro e acess=hood num motor TRASEIRO visível).
-  local rear = false
-  do
-    local p = enginePos(veh)
-    if p then
-      local proj = (p.x - vc0.x) * f0.x + (p.y - vc0.y) * f0.y
-      rear = proj < -0.5
-    end
-  end
+  -- v2.4.26 (decisão do dono: motor é 100% VISUAL, sem bone): a decisão
+  -- frente/trás vem da LISTA DE MOTORES TRASEIROS (config_motores.lua) —
+  -- o bone 'engine' só reforça quando existe. A dimensão do modelo NUNCA
+  -- mais decide (quebrava: bound inflado mandava o ponto 20m+ longe —
+  -- prova do dono: d=23.8 com ele ENCOSTADO no carro).
+  local rear = VCS_ENGINE_IS_REAR and VCS_ENGINE_IS_REAR(veh) or false
   -- v2.4.25: MEIO-COMPRIMENTO pelos BONES DE RODA (nunca quebram) —
   -- a maior projeção |Y| das rodas + 0.35 = bico do carro. Clamp 1.6..3.6.
   local halfL = 2.2
