@@ -1227,8 +1227,9 @@ RegisterNetEvent('chop:client:prep', function(data)
       pcall(SetVehicleFixed, veh)
       pcall(SetVehicleDirtLevel, veh, 0.0)
       pcall(SetVehicleUndriveable, veh, false)
-      -- 0-3 portas, 4 capô, 5 porta-mala (o que não existe é ignorado)
-      for i = 0, 5 do pcall(SetVehicleDoorOpen, veh, i, false, false) end
+      -- v2.4.44 (regra do dono): NADA abre na entrada — nem porta, nem capô,
+      -- nem porta-mala. Cada peça abre SÓ quando está sendo usada ([E]) e
+      -- fecha de volta se o corte abortar.
       pcall(SetVehicleEngineOn, veh, false, true, true)
     end)
     -- o carro DESLIGA e permanece desligado durante toda a janela
@@ -3073,6 +3074,11 @@ cutCleanup = function(releaseReservation)
   end
   if not (cutGame and cutGame.test) then TriggerServerEvent('chop:server:pedAnimStop', cutGame and cutGame.netId or animNetId) end
   animNetId = nil
+  -- v2.4.44: abortou o corte → a peça VOLTA a fechar (só abre em uso)
+  if cutGame and cutGame.di then
+    local vehC = NetworkGetEntityFromNetworkId(cutGame.netId)
+    if vehC and vehC ~= 0 and DoesEntityExist(vehC) then pcall(SetVehicleDoorShut, vehC, cutGame.di, false) end
+  end
   cutGame = nil
   cutOpened = false
   cutPoseOn = false -- v2.4.42: maçarico volta pra pose de SEGURAR
@@ -3118,7 +3124,11 @@ local function cutBegin(netId, veh, def, pos)
   -- os OUTROS players veem a anim agachado de solda (cenário não é sincronizado)
   animNetId = netId
   TriggerServerEvent('chop:server:pedAnim', 'amb@world_human_welding@male@base', 'base', -1, 1, netId)
-  cutGame = { netId = netId, def = def, fx = fxStartOnBone(veh, def.bone), t0 = GetGameTimer() }
+  -- v2.4.44: abre SÓ a peça que está sendo cortada (0-3 portas · 4 capô · 5 mala)
+  local di = (def.key == 'd0' and 0) or (def.key == 'd1' and 1) or (def.key == 'd2' and 2)
+    or (def.key == 'd3' and 3) or (def.key == 'hood' and 4) or (def.key == 'trunk' and 5) or nil
+  if di then pcall(SetVehicleDoorOpen, veh, di, false, false) end
+  cutGame = { netId = netId, def = def, di = di, fx = fxStartOnBone(veh, def.bone), t0 = GetGameTimer() }
   -- CORTE DIRETO (sem minigame NUI): animação de maçarico → progresso → peça solta
   -- Som do maçarico durante o corte
   CreateThread(function()
