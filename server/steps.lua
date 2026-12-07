@@ -1173,7 +1173,8 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     -- FEED ESTILO BMTB: o valor só vira CRÉDITO na entrega no círculo verde
     -- (v2.4.7 — decisão do dono). A roda paga valor INTEGRAL.
     local perW = math.floor((s.est and s.est.wheels or 0) / math.max(1, s.wheelCount or 4))
-    taskNotify(src, ('~o~[DESMANCHE]~w~ RODA REMOVIDA · vale ~g~$%d~w~ · entrega no ARMAZENAMENTO pra garantir'):format(perW))
+    -- v2.4.33 (pedido do dono): mensagens MAIS SIMPLES
+    taskNotify(src, ('~o~[DESMANCHE]~w~ RODA REMOVIDA · ~g~$%d'):format(perW))
     push(netId)
 
   elseif act == 'pickup' then
@@ -1186,7 +1187,7 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     s.ground = s.ground - 1
     s.carrying[src] = 'wheel'
     sendNearbyVisual(netId, 'chop:client:wheelCarry', { netId = netId, on = true, player = src })
-    notify(src, '~y~Roda na mão: leve até o ARMAZENAMENTO ([E] no ponto).')
+    notify(src, '~y~Roda na mão · leve ao ARMAZENAMENTO.')
     push(netId)
 
   elseif act == 'store' then
@@ -1272,9 +1273,10 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     -- v2.4.7 (decisão do dono): o valor só é CRÉDITO de verdade na ENTREGA
     -- no círculo verde do ARMAZENAMENTO — no corte é só o valor potencial
     -- (já descontando a qualidade do corte)
-    taskNotify(src, ('~o~[DESMANCHE]~w~ %s REMOVIDA · vale ~g~$%d~w~ · entrega no ARMAZENAMENTO pra garantir')
+    -- v2.4.33 (pedido do dono): mensagens MAIS SIMPLES
+    taskNotify(src, ('~o~[DESMANCHE]~w~ %s REMOVIDA · ~g~$%d')
       :format(PART_LABEL[key] or key:upper(), math.floor(pv * quality / 100.0)))
-    notify(src, ('%s ~w~(%s%d%%~w~) · %s na mão: leve ao ARMAZENAMENTO ([E] no ponto).'):format(qLabel, qCol, quality, PART_LABEL[key] or 'PEÇA'))
+    notify(src, ('%s ~w~(%s%d%%~w~) · leve ao ARMAZENAMENTO.'):format(qLabel, qCol, quality))
     push(netId)
 
   elseif act == 'partStore' then

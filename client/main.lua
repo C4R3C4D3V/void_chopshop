@@ -264,10 +264,50 @@ end)
 -- ---------------------------------------------------------------
 -- Círculo da zona + interação [E] + contagem da sessão (Fase 2)
 -- ---------------------------------------------------------------
+-- v2.4.33 (pedido do dono): mensagens SIMPLES na posição de MINIMAPA ATIVO —
+-- a feed nativa afunda quando o minimapa está escondido. Fila própria:
+-- blocos pretos empilhados ACIMA de onde o minimapa ficaria (base y 0.775),
+-- texto esquerda, cores ~ do jogo funcionam, 7s de vida com fade.
+local notifyQ = {}
 RegisterNetEvent('chop:client:notify', function(msg)
-  BeginTextCommandThefeedPost('STRING')
-  AddTextComponentSubstringPlayerName(msg)
-  EndTextCommandThefeedPostTicker(false, true)
+  msg = tostring(msg or '')
+  local per, lines = 34, 0
+  for line in msg:gmatch('[^\n]+') do
+    lines = lines + math.max(1, math.ceil(#line / per))
+  end
+  notifyQ[#notifyQ + 1] = { msg = msg, t0 = GetGameTimer(), lines = math.max(1, lines) }
+  if #notifyQ > 4 then table.remove(notifyQ, 1) end
+end)
+CreateThread(function()
+  while true do
+    if #notifyQ == 0 then Wait(400)
+    else
+      Wait(0)
+      local now = GetGameTimer()
+      for i = #notifyQ, 1, -1 do
+        if now - notifyQ[i].t0 > 7000 then table.remove(notifyQ, i) end
+      end
+      local yBottom = 0.775 -- onde o bloco mais novo TERMINA (em cima do minimapa)
+      for i = #notifyQ, 1, -1 do
+        local n = notifyQ[i]
+        local age = now - n.t0
+        local alpha = (age > 6200) and math.max(0, math.floor(255 * (7000 - age) / 800)) or 255
+        if alpha > 0 then
+          local boxH = n.lines * 0.028 + 0.016
+          DrawRect(0.135, yBottom - boxH / 2, 0.246, boxH, 0, 0, 0, math.floor(160 * alpha / 255))
+          SetTextFont(4)
+          SetTextScale(0.34, 0.34)
+          SetTextColour(255, 255, 255, alpha)
+          SetTextJustification(1)
+          SetTextWrap(0.018, 0.252)
+          BeginTextCommandDisplayText('STRING')
+          AddTextComponentSubstringPlayerName(n.msg)
+          EndTextCommandDisplayText(0.018, yBottom - boxH + 0.010)
+          yBottom = yBottom - boxH - 0.008
+        end
+      end
+    end
+  end
 end)
 
 -- (handler de chop:client:prep consolidado em client/steps.lua — antes ficava
