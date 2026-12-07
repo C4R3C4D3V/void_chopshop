@@ -148,13 +148,43 @@ local function groundZ(x, y, zRef)
   return zRef - 1.0
 end
 
+-- v2.4.39 — LINHA DE VISÃO (esquema do dono): ícone do CARRO só aparece
+-- quando o player consegue vê-lo — atrás do carro = oculto; do lado certo
+-- (rodando ao redor) = visível, para TODOS os players (cada client testa o
+-- raio da PRÓPRIA câmera, multiplayer ok). Ray da câmera até o ponto:
+-- bateu em algo (carro/prop/parede) ANTES de chegar = oculto.
+-- 0.35m de tolerância: o ponto mordia a própria lataria (a roda É do carro).
+local losCache = {}
+local function losVisible(x, y, z)
+  local cam = GetGameplayCamCoord()
+  local dx, dy, dz = x - cam.x, y - cam.y, z - cam.z
+  local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+  if dist < 0.5 then return true end
+  local key = ('%.1f_%.1f_%.1f'):format(x, y, z)
+  local now = GetGameTimer()
+  local c = losCache[key]
+  if c and (now - c.t) < 120 then return c.v end
+  local visible = true
+  local okS, handle = pcall(StartShapeTestRay, cam.x, cam.y, cam.z, x, y, z, 30, PlayerPedId(), 0)
+  if okS and handle then
+    local _, hit, endC = GetShapeTestResult(handle)
+    if hit and hit == 1 and endC then
+      local hd = #(vector3(endC.x, endC.y, endC.z) - vector3(cam.x, cam.y, cam.z))
+      if hd < dist - 0.35 then visible = false end
+    end
+  end
+  losCache[key] = { t = now, v = visible }
+  return visible
+end
+
 -- v2.4.38 (prova do print do dono: com SÓ poly, o círculo da bancada e a
 -- seta SUMIRAM) — desenho DUPLO:
 --   · DrawMarker nativo = formato/cor clássicos (mas pode ser tapado)
 --   · cilindro DrawPoly em tela (8 camadas, 0.5m) = SEM depth-test, sempre
 --     visível de qualquer ângulo — corrige o disco plano que virava linha
 -- Um falha, o outro aparece. Nunca mais círculo sumido.
-local function discAt(x, y, zRef, size, rr, gg, bb, aa)
+local function discAt(x, y, zRef, size, rr, gg, bb, aa, oculto)
+  if oculto and not losVisible(x, y, zRef) then return end
   -- 1) marker clássico (o olho já conhece esse formato)
   DrawMarker(1, x, y, groundZ(x, y, zRef), 0, 0, 0, 0, 0, 0, size, size, 0.6,
     rr, gg, bb, aa, false, false, 2, false, nil, nil, false)
@@ -199,9 +229,11 @@ local CIRCLES = {
   lataria = { 255, 140, 50, 120 },  -- laranja
 }
 -- TODO círculo do desmanche nasce AQUI (uma fonte, reorganizado)
-local function discCircle(tipo, x, y, zRef, size)
+-- v2.4.39: oculto = mostrar SÓ com linha de visão (rodas/peças/motor —
+-- ficam atrás do carro = ocultos). bancada/store: sempre visíveis.
+local function discCircle(tipo, x, y, zRef, size, oculto)
   local c = CIRCLES[tipo] or CIRCLES.rodas
-  discAt(x, y, zRef, size, c[1], c[2], c[3], c[4])
+  discAt(x, y, zRef, size, c[1], c[2], c[3], c[4], oculto)
 end
 
 -- v2.4.38: seta DUPLA — DrawMarker (formato clássico) + '▼' em tela
@@ -282,13 +314,32 @@ local function attachEngineCarryProp(ped, pose)
   for _, model in ipairs(models) do
     if type(model) == 'string' and model ~= '' and not seen[model] then
       seen[model] = true
+      -- v2.4.39: SEM SetEntityScale — único caminho do motor que as rodas
+      -- não atravessam (rodas sc=1.0 = visíveis; motor sc=0.8 = invisível
+      -- no build b3095, F8 do dono: prop "NA MÃO criado" e nada na tela).
+      -- Pose do dono (engineHandPose) mantida: osso 60309, x/y/z/rx/ry/rz.
       local obj = attachPropTo(ped, model, 60309,
         pose.x or 0.10, pose.y or 0.15, pose.z or 0.30,
-        pose.rx or -135.0, pose.ry or 290.0, pose.rz or 0.0, tonumber(pose.sc) or 0.8)
+        pose.rx or -135.0, pose.ry or 290.0, pose.rz or 0.0, nil)
       if obj and DoesEntityExist(obj) then
         SetEntityVisible(obj, true, false)
-        SetEntityAlpha(obj, 255, false)
+        pcall(ResetEntityAlpha, obj)
+        pcall(SetEntityLoadState, obj, true)
         pcall(SetEntityCollision, obj, false, false)
+        print(('^2[VCS][motor-mao] prop %s h=%d vis=%s^7'):format(model, obj, tostring(IsEntityVisible(obj))))
+        -- AUTO-EXIBIÇÃO: se algum sistema do jogo esconder o prop nos 4s
+        -- após o pegar, volta sozinho (crava no F8)
+        CreateThread(function()
+          local t0 = GetGameTimer()
+          while DoesEntityExist(obj) and GetGameTimer() - t0 < 4000 do
+            if not IsEntityVisible(obj) then
+              SetEntityVisible(obj, true, false)
+              pcall(ResetEntityAlpha, obj)
+              print('^3[VCS][motor-mao] prop estava INVISIVEL — reexibido^7')
+            end
+            Wait(400)
+          end
+        end)
         return obj
       end
     end
@@ -2839,14 +2890,15 @@ CreateThread(function()
               for _, w in ipairs(wheelList(veh, b.wheelIndices)) do
                 if wheelPhysicallyPresent(veh, w.idx) then
                   local sc = toScreen(w.pos.x, w.pos.y, w.pos.z + 0.20)
-                  if sc then icons[#icons + 1] = { t = 'wheel', x = sc.x, y = sc.y } end
+                  -- v2.4.39: SÓ com linha de visão (atrás do carro = sem ícone)
+                  if sc and losVisible(w.pos.x, w.pos.y, w.pos.z + 0.20) then icons[#icons + 1] = { t = 'wheel', x = sc.x, y = sc.y } end
                 end
               end
               if b.hasEngine ~= false and not b.engineOut then
                 local ep = engineDropPos(veh, b.engineCur or 1)
                 if ep then
                   local sc = toScreen(ep.x, ep.y, ep.z + 0.50)
-                  if sc then icons[#icons + 1] = { t = 'wrench', x = sc.x, y = sc.y } end
+                  if sc and losVisible(ep.x, ep.y, ep.z + 0.50) then icons[#icons + 1] = { t = 'wrench', x = sc.x, y = sc.y } end
                 end
               end
             end
@@ -2858,7 +2910,7 @@ CreateThread(function()
                   local ap = partAnchor(veh, def)
                   if ap then
                     local sc = toScreen(ap.x, ap.y, ap.z + 0.40)
-                    if sc then icons[#icons + 1] = { t = 'torch', x = sc.x, y = sc.y } end
+                    if sc and losVisible(ap.x, ap.y, ap.z + 0.40) then icons[#icons + 1] = { t = 'torch', x = sc.x, y = sc.y } end
                   end
                 end
               end
@@ -3216,7 +3268,7 @@ StepsOne = function(netId, s, ped, pc)
                 if not (s.wheels or {})[w.idx + 1] then
                   local dd = #(pc - w.pos)
                   if dd < 15.0 then
-                    discCircle('rodas', w.pos.x, w.pos.y, w.pos.z, 0.45)
+                    discCircle('rodas', w.pos.x, w.pos.y, w.pos.z, 0.45, true)
                     if dd < 1.1 and not busy then
                       drawTxt3D(w.pos.x, w.pos.y, w.pos.z + 0.55, '[E] DESMONTAR A RODA', 0.45)
                       if IsControlJustPressed(0, 38) then
@@ -3312,21 +3364,21 @@ StepsOne = function(netId, s, ped, pc)
               -- v2.4.34: TRAVADO mostra o PRIMEIRO que falta (rodas → peças → painel)
               if not painelOk then
                 -- o painel de acesso (capô/porta-mala) ainda está no carro
-                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5, true)
                 drawTxt3D(ep.x, ep.y, ep.z + 0.6,
                   s.engineRear and '~r~MOTOR TRAVADO: corte o ~y~PORTA-MALA~r~ com o maçarico'
                     or '~r~MOTOR TRAVADO: corte o ~y~CAPÔ~r~ com o maçarico', 0.42)
               elseif wt3 < wn3 then
-                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5, true)
                 drawTxt3D(ep.x, ep.y, ep.z + 0.6,
                   ('~r~MOTOR TRAVADO: tire TODAS as RODAS ~w~(%d/%d)'):format(wt3, wn3), 0.42)
               elseif pt3 < pn3 then
-                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5, true)
                 drawTxt3D(ep.x, ep.y, ep.z + 0.6,
                   ('~r~MOTOR TRAVADO: falta(m) ~y~%d peça(s)~r~ no carro'):format(pn3 - pt3), 0.42)
               elseif wrenchOk then
                 -- LIBERADO: painel fora + CHAVE na mão → círculo azul + [E]
-                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5, true)
                 local engLbl = ((s.engineCount or 1) > 1)
                   and ('[E] SOLTAR O MOTOR %d/%d'):format(s.engineCur or 1, s.engineCount or 1)
                   or '[E] SOLTAR O MOTOR'
@@ -3357,7 +3409,7 @@ StepsOne = function(netId, s, ped, pc)
                 end
               else
                 -- NUNCA silencioso (regra 16): liberado mas SEM A CHAVE na mão
-                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5, true)
                 drawTxt3D(ep.x, ep.y, ep.z + 0.6, '~r~PEGUE A ~y~CHAVE DE RODA~r~ NA BANCADA para soltar o motor', 0.42)
               end
             end
@@ -3370,7 +3422,7 @@ StepsOne = function(netId, s, ped, pc)
                 engineGroundPos[netId] = ec
               end
               if ec and not s.carrying and not s.engineBy and #(pc - ec) < 4.0 then
-                discCircle('motor', ec.x, ec.y, ec.z, 0.45)
+                discCircle('motor', ec.x, ec.y, ec.z, 0.45, true)
                 drawTxt3D(ec.x, ec.y, ec.z + 0.6, '[E] CARREGAR O MOTOR (na mão)', 0.45)
                 if IsControlJustPressed(0, 38) and GetGameTimer() > (engHandCd or 0) then
                   engHandCd = GetGameTimer() + 1500
@@ -3548,7 +3600,7 @@ CreateThread(function()
                 -- v2.3.9 (decisão do dono): o CÍRCULO da peça só aparece com
                 -- a FERRAMENTA CERTA na mão (maçarico)
                 if toolOkC and d < 12.0 then
-                  discCircle('lataria', ap.x, ap.y, ap.z, 0.45)
+                  discCircle('lataria', ap.x, ap.y, ap.z, 0.45, true)
                 end
                 -- ZONA: capô = na FRENTE do eixo · mala = ATRÁS ·
                 -- porta esq/dir = do LADO correspondente do carro
