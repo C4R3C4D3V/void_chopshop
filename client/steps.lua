@@ -3188,13 +3188,21 @@ StepsOne = function(netId, s, ped, pc)
             if s.hasEngine ~= false and wrenchOk and not s.engineOut and not s.carrying and engineReady then
               -- v2.4.23 DIAGNÓSTICO: por que o [E] do motor NÃO aparece —
               -- imprime TODAS as variáveis do gate a cada 3s (perto do carro)
+              -- v2.4.24: wt3/wn3 são LOCAIS do bloco do engineReady —
+              -- recalcular aqui (o nil quebrava o format e MATAVA a thread
+              -- de prompts a cada frame — matava o [E] junto!)
               if not s.engineOut and GetGameTimer() > (engDbgT or 0) then
                 engDbgT = GetGameTimer() + 3000
+                local wD, nD = 0, (s.wheelCount or 4)
+                for _, wD2 in pairs(s.wheels or {}) do if wD2 then wD = wD + 1 end end
+                local aD = s.engineRear and 'trunk' or 'hood'
+                local apD = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[aD])
+                local hD = (not apD) or (s.parts and s.parts[aD] == true)
                 local epD = engineDropPos(veh, s.engineCur or 1)
-                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s ready=%s rodas=%d/%d acess=%s temAcess=%s painelOk=%s ep=%s dCarro=%.1f^7'):format(
+                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s ready=%s rodas=%s/%s acess=%s temAcess=%s painelOk=%s ep=%s d=%s^7'):format(
                   tostring(wrenchOk), tostring(torchOk), tostring(s.engineOut), tostring(s.carrying), tostring(engineReady),
-                  wt3, wn3, tostring(accessKey), tostring(apAcc ~= nil), tostring(hoodOk),
-                  tostring(epD), epD and #(pc - epD) or -1))
+                  tostring(wD), tostring(nD), tostring(aD), tostring(apD ~= nil), tostring(hD),
+                  tostring(epD ~= nil), epD and string.format('%.1f', #(pc - epD)) or '-'))
               end
               local ep = engineDropPos(veh, s.engineCur or 1)
               if ep and #(pc - ep) < 12.0 then
