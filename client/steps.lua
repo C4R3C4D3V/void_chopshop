@@ -1334,6 +1334,7 @@ end)
 -- visuais: ferramentas na mão, peças e motor
 -- ---------------------------------------------------------------
 local function clearHeld()
+  torchSparksStop() -- v2.4.22: chama/faísca morre junto com o maçarico
   if heldWrench and DoesEntityExist(heldWrench) then DeleteEntity(heldWrench) end
   heldWrench = nil
   if heldTorch and DoesEntityExist(heldTorch) then DeleteEntity(heldTorch) end
@@ -1349,23 +1350,29 @@ end
 -- v2.4.18: FAÍSCAS do maçarico (pedido do dono) — PTFX de solda na PONTA
 -- do prop enquanto o corte está rodando. Tip em espaço do PROP (tanque
 -- vertical, bico no topo ≈ z +0.28).
-local ptfxLoaded = nil
-local function torchSparks()
-  if not (heldTorch and DoesEntityExist(heldTorch)) then return end
-  if ptfxLoaded == nil then
-    RequestNamedPtfxAsset('scr_reconstructionaccident')
-    local t0 = GetGameTimer()
-    while not HasNamedPtfxAssetLoaded('scr_reconstructionaccident') and GetGameTimer() - t0 < 3000 do Wait(10) end
-    ptfxLoaded = HasNamedPtfxAssetLoaded('scr_reconstructionaccident')
+-- v2.4.22 (tabela de PTFX do dono): efeito CERTO de maçarico de corte =
+-- ent_amb_blowtorch (scr_ba_bb, After Hours) — chama azul/laranja com faíscas;
+-- alternativa: ent_anim_welder (core). LOOPED no prop do maçarico, no TIP,
+-- e parado com StopParticleFxLooped quando o corte termina. Nativos com nome
+-- SINGULAR (StartParticleFxLoopedAtCoord/OnEntity — o ...AtCoords não existe).
+local sparkFxHandle = nil
+local function torchSparksStop()
+  if sparkFxHandle then
+    pcall(StopParticleFxLooped, sparkFxHandle, false)
+    sparkFxHandle = nil
   end
-  if not ptfxLoaded then return end
-  UseParticleFxAssetNextCall('scr_reconstructionaccident')
-  -- v2.4.21: AtCoords NÃO EXISTE nesta runtime (F8 do dono) — fallback pro OnEntity
-  if StartParticleFxNonLoopedAtCoords then
-    local tip = GetOffsetFromEntityInWorldCoords(heldTorch, 0.0, 0.0, 0.28)
-    StartParticleFxNonLoopedAtCoords('scr_recon_sparks', tip.x, tip.y, tip.z, 0.0, 0.0, 0.0, 0.8, false, false, false)
-  elseif StartParticleFxNonLoopedOnEntity then
-    StartParticleFxNonLoopedOnEntity('scr_recon_sparks', heldTorch, 0.0, 0.0, 0.28, 0.0, 0.0, 0.0, 0.8, false, false, false)
+end
+local function torchSparksStart()
+  if sparkFxHandle then return end
+  if not (heldTorch and DoesEntityExist(heldTorch)) then return end
+  local dict, fx = 'scr_ba_bb', 'ent_amb_blowtorch'
+  RequestNamedPtfxAsset(dict)
+  local t0 = GetGameTimer()
+  while not HasNamedPtfxAssetLoaded(dict) and GetGameTimer() - t0 < 3000 do Wait(10) end
+  if not HasNamedPtfxAssetLoaded(dict) then return end
+  UseParticleFxAssetNextCall(dict)
+  if StartParticleFxLoopedOnEntity then
+    sparkFxHandle = StartParticleFxLoopedOnEntity(fx, heldTorch, 0.0, 0.0, 0.28, 0.0, 0.0, 0.0, 0.8, false, false, false)
   end
 end
 
@@ -2924,9 +2931,10 @@ local function cutBegin(netId, veh, def, pos)
     local myKey = def.key
     while cutGame and cutGame.def and cutGame.def.key == myKey do
       PlaySoundFrontend(-1, 'Drill', 'DLC_HEIST_FLEECA_SOUNDSET', true)
-      torchSparks() -- v2.4.18: faíscas saindo da ponta do maçarico
+      torchSparksStart() -- v2.4.22: chama + faíscas saindo da ponta do maçarico
       Wait(320)
     end
+    torchSparksStop()
   end)
   CreateThread(function()
     Wait(600) -- deixa o agachar com o maçarico aparecer primeiro
@@ -3222,6 +3230,25 @@ StepsOne = function(netId, s, ped, pc)
                 drawTxt3D(epH.x, epH.y, epH.z + 0.6, '~r~PEGUE A ~y~CHAVE DE RODA~r~ NA BANCADA~r~ para soltar o motor', 0.42)
               end
             end
+            -- v2.4.22 (decisão do dono: NUNCA silêncio): motor ainda travado =
+            -- o jogo DIZ o motivo exato na tela (quantas rodas faltam ou qual
+            -- painel de acesso falta)
+            if s.hasEngine ~= false and not s.engineOut and not s.carrying and not engineReady and #(pc - GetEntityCoords(veh)) < 15.0 then
+              local wt4, wn4 = 0, (s.wheelCount or 4)
+              for _, w4 in pairs(s.wheels or {}) do if w4 then wt4 = wt4 + 1 end end
+              local ak4 = s.engineRear and 'trunk' or 'hood'
+              local ap4 = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[ak4])
+              local ho4 = (not ap4) or (s.parts and s.parts[ak4] == true)
+              local motivo = (wt4 < wn4) and ('tire TODAS as RODAS ~w~(' .. wt4 .. '/' .. wn4 .. ')')
+                or (not ho4 and (ak4 == 'trunk' and 'tire o ~y~PORTA-MALA~r~ antes' or 'tire o ~y~CAPÔ~r~ antes'))
+                or nil
+              if motivo then
+                local epD = engineDropPos(veh, s.engineCur or 1)
+                if epD then
+                  drawTxt3D(epD.x, epD.y, epD.z + 0.6, '~r~MOTOR: ' .. motivo, 0.42)
+                end
+              end
+            end
 
             -- ---- MOTOR NO CHÃO: prompt de pegar NA MÃO ----
             local engineGroundObj = enginePropObj[netId]
@@ -3465,9 +3492,10 @@ RegisterCommand('testarcorte', function()
   -- v2.4.18: faíscas também no teste do corte
   CreateThread(function()
     while cutGame and cutGame.test do
-      torchSparks()
+      torchSparksStart()
       Wait(320)
     end
+    torchSparksStop()
   end)
 end)
 
