@@ -2335,7 +2335,11 @@ RegisterNetEvent('chop:client:engineOut', function(d)
   -- prop não nascer, o servidor NÃO marca 'FORA' (sem motor fantasma)
   local euMesmo = (tonumber(d.player) == GetPlayerServerId(PlayerId()))
   local function confirmar(ok)
-    if euMesmo then TriggerServerEvent('chop:server:stepAct', netId, 'engineConfirm', nil, ok) end
+    if euMesmo then
+      print(('^3[VCS][motor] confirmando ao servidor: prop %s (ok=%s)^7'):format(
+        (enginePropObj[netId] and DoesEntityExist(enginePropObj[netId])) and 'NASCEU' or 'nao nasceu', tostring(ok)))
+      TriggerServerEvent('chop:server:stepAct', netId, 'engineConfirm', nil, ok)
+    end
   end
   engineByLocal[netId] = nil
   engineVisualGen[netId] = (engineVisualGen[netId] or 0) + 1
@@ -3069,6 +3073,7 @@ RegisterNUICallback('chopEngineDone', function(_, cb)
   if engineGame then
     local n = engineGame.netId
     engineGame = nil
+    print('^3[VCS][motor] minigame completo -> pedindo ao servidor para soltar o motor^7')
     TriggerServerEvent('chop:server:stepAct', n, 'engine')
   end
 end)

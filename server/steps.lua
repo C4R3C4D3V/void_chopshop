@@ -1335,6 +1335,7 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     end
     s.enginePending = os.clock()
     s.engineQual = 100 -- levar manualmente, sem carrinho: pagamento integral do motor
+    print(('^3[VCS][motor-SRV] %s completou o minigame -> aguardando prop nascer (pending 15s)^7'):format(GetPlayerName(src) or src))
     sendNearbyVisual(netId, 'chop:client:engineOut', { netId = netId, player = src })
     push(netId)
 
@@ -1348,6 +1349,7 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     -- lá pra sempre após o minigame; prova do dono: 8 parafusos saídos e
     -- nada). O cliente manda o ok na 4ª posição (quality).
     local okC = (quality == true) or (idx == true)
+    print(('^3[VCS][motor-SRV] confirm recebido de %s (ok=%s)^7'):format(GetPlayerName(src) or src, tostring(okC)))
     if okC then
       s2.engineOut = true
       if VCS.logEvent then VCS.logEvent(src, 'SOLTOU o MOTOR do ' .. tostring(s2.model or netId)) end
