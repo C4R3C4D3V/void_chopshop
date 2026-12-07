@@ -1360,8 +1360,13 @@ local function torchSparks()
   end
   if not ptfxLoaded then return end
   UseParticleFxAssetNextCall('scr_reconstructionaccident')
-  local tip = GetOffsetFromEntityInWorldCoords(heldTorch, 0.0, 0.0, 0.28)
-  StartParticleFxNonLoopedAtCoords('scr_recon_sparks', tip.x, tip.y, tip.z, 0.0, 0.0, 0.0, 0.8, false, false, false)
+  -- v2.4.21: AtCoords NÃO EXISTE nesta runtime (F8 do dono) — fallback pro OnEntity
+  if StartParticleFxNonLoopedAtCoords then
+    local tip = GetOffsetFromEntityInWorldCoords(heldTorch, 0.0, 0.0, 0.28)
+    StartParticleFxNonLoopedAtCoords('scr_recon_sparks', tip.x, tip.y, tip.z, 0.0, 0.0, 0.0, 0.8, false, false, false)
+  elseif StartParticleFxNonLoopedOnEntity then
+    StartParticleFxNonLoopedOnEntity('scr_recon_sparks', heldTorch, 0.0, 0.0, 0.28, 0.0, 0.0, 0.0, 0.8, false, false, false)
+  end
 end
 
 -- a ferramenta na mão é a ÚLTIMA USADA (troca automática)
