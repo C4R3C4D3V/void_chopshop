@@ -1333,23 +1333,6 @@ end)
 -- ---------------------------------------------------------------
 -- visuais: ferramentas na mão, peças e motor
 -- ---------------------------------------------------------------
-local function clearHeld()
-  torchSparksStop() -- v2.4.22: chama/faísca morre junto com o maçarico
-  if heldWrench and DoesEntityExist(heldWrench) then DeleteEntity(heldWrench) end
-  heldWrench = nil
-  if heldTorch and DoesEntityExist(heldTorch) then DeleteEntity(heldTorch) end
-  heldTorch = nil
-end
-
-local function currentTorchOffset()
-  return (SCfg and SCfg.torchOffset)
-    or (VCS.Defaults and VCS.Defaults.tools and VCS.Defaults.tools.torch and VCS.Defaults.tools.torch.offset)
-    or {}
-end
-
--- v2.4.18: FAÍSCAS do maçarico (pedido do dono) — PTFX de solda na PONTA
--- do prop enquanto o corte está rodando. Tip em espaço do PROP (tanque
--- vertical, bico no topo ≈ z +0.28).
 -- v2.4.22 (tabela de PTFX do dono): efeito CERTO de maçarico de corte =
 -- ent_amb_blowtorch (scr_ba_bb, After Hours) — chama azul/laranja com faíscas;
 -- alternativa: ent_anim_welder (core). LOOPED no prop do maçarico, no TIP,
@@ -1375,6 +1358,24 @@ local function torchSparksStart()
     sparkFxHandle = StartParticleFxLoopedOnEntity(fx, heldTorch, 0.0, 0.0, 0.28, 0.0, 0.0, 0.0, 0.8, false, false, false)
   end
 end
+
+local function clearHeld()
+  torchSparksStop() -- v2.4.22: chama/faísca morre junto com o maçarico
+  if heldWrench and DoesEntityExist(heldWrench) then DeleteEntity(heldWrench) end
+  heldWrench = nil
+  if heldTorch and DoesEntityExist(heldTorch) then DeleteEntity(heldTorch) end
+  heldTorch = nil
+end
+
+local function currentTorchOffset()
+  return (SCfg and SCfg.torchOffset)
+    or (VCS.Defaults and VCS.Defaults.tools and VCS.Defaults.tools.torch and VCS.Defaults.tools.torch.offset)
+    or {}
+end
+
+-- v2.4.18: FAÍSCAS do maçarico (pedido do dono) — PTFX de solda na PONTA
+-- do prop enquanto o corte está rodando. Tip em espaço do PROP (tanque
+-- vertical, bico no topo ≈ z +0.28).
 
 -- a ferramenta na mão é a ÚLTIMA USADA (troca automática)
 local heldToolLog
