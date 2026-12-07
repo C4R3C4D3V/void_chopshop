@@ -163,7 +163,9 @@ local function migrate()
     E.valPecas = E.valPecas or { porta = 350, trunk = 300, hood = 450 }
     E.valMotor = E.valMotor or { base = 2500, modPct = 0.15, turbo = 1500 }
     E.corte = E.corte or { tentativas = 3, minQualidade = 40, limpa = 90, irregular = 60 }
-    E.xp = E.xp or { req = { 25, 60, 150, 240, 360, 500, 770, 900, 1300 }, growth = 1.35, bonusPorLevel = 0.01, xpPerChop = 1 }
+    -- v2.4.35 (pedido do dono): 30 NÍVEIS balanceados — níveis 1-10 idênticos
+    -- aos antigos; total até o 30 = 711.505 EXP (solo); bônus teto +35%
+    E.xp = E.xp or { req = { 25, 60, 150, 240, 360, 500, 770, 900, 1300, 1700, 2100, 2600, 3250, 4050, 5000, 6300, 7900, 9850, 12300, 15400, 19250, 24000, 30000, 37500, 47000, 58500, 73000, 91000, 114000, 142500 }, growth = 1.35, bonusPorLevel = 0.01, xpPerChop = 1 }
     E.xp.xpPerChop, E.xp.bonusPorLevel = 1, 0.01
     -- Compatibilidade: estes campos antigos não participam mais do cálculo de EXP.
     E.xp.gainFactor, E.xp.xpBonusFast, E.xp.xpBonusFav, E.xp.fastSec, E.xp.xpBonusCart = nil, nil, nil, nil, nil
@@ -522,7 +524,7 @@ end
 local function xpConfigForFac(facId)
   local econ = Cfg.economy or {}
   local base = econ.xp or {}
-  local reqs = base.req or { 25, 60, 150, 240, 360, 500, 770, 900, 1300 }
+  local reqs = base.req or { 25, 60, 150, 240, 360, 500, 770, 900, 1300, 1700, 2100, 2600, 3250, 4050, 5000, 6300, 7900, 9850, 12300, 15400, 19250, 24000, 30000, 37500, 47000, 58500, 73000, 91000, 114000, 142500 }
   local growth = tonumber(base.growth) or 1.35
   local bonus = 0.01 -- fixo: +1% do pagamento-base por nível da fac
   if facId and Cfg.facs and Cfg.facs[facId] and type(Cfg.facs[facId].xp) == 'table' then
@@ -543,13 +545,14 @@ local function xpConfigForFac(facId)
 end
 VCS.xpConfigForFac = xpConfigForFac
 
--- nível de XP (0–999) a partir do total de exp (requisitos crescentes)
+-- nível de XP (0–30, TETO v2.4.35) a partir do total de exp (requisitos crescentes)
 local function levelFromExp(expTotal, facId)
   local xp = xpConfigForFac(facId)
-  local reqs = xp.req or { 25, 60, 150, 240, 360, 500, 770, 900, 1300 }
+  local reqs = xp.req or { 25, 60, 150, 240, 360, 500, 770, 900, 1300, 1700, 2100, 2600, 3250, 4050, 5000, 6300, 7900, 9850, 12300, 15400, 19250, 24000, 30000, 37500, 47000, 58500, 73000, 91000, 114000, 142500 }
   local growth = tonumber(xp.growth) or 1.35
   local lvl, rest, req = 0, tonumber(expTotal) or 0, tonumber(reqs[1]) or 25
-  while lvl < 999 and rest >= req do
+  -- v2.4.35: TETO = nível 30 (XP além disso não perde: rest congela)
+  while lvl < 30 and rest >= req do
     rest = rest - req
     lvl = lvl + 1
     local nxt = tonumber(reqs[lvl + 1])
@@ -564,17 +567,18 @@ end
 
 VCS.levelFromExp = levelFromExp
 
--- CURVA DE BONUS (pessoal E da fac — mesma tabela):
---   niveis 1-5   -> +1% por nivel        (5%)
+-- CURVA DE BONUS (pessoal E da fac — mesma tabela) — v2.4.35, teto no n30:
+--   niveis 1-5   -> +1% por nivel        (nivel 5  = 5%)
 --   niveis 6-10  -> +2% por nivel        (nivel 10 = 15%)
---   niveis 11-50 -> +3% por nivel        (nivel 50 = 135%)
---   acima de 50  -> +5% por nivel
+--   niveis 11-20 -> +1.5% por nivel      (nivel 20 = 30%)
+--   niveis 21-30 -> +0.5% por nivel      (nivel 30 = 35% — TETO)
 local function bonusPctForLevel(lvl)
   lvl = math.max(0, math.floor(tonumber(lvl) or 0))
   if lvl <= 5 then return lvl end
   if lvl <= 10 then return 5 + (lvl - 5) * 2 end
-  if lvl <= 50 then return 15 + (lvl - 10) * 3 end
-  return 135 + (lvl - 50) * 5
+  if lvl <= 20 then return 15 + (lvl - 10) * 1.5 end
+  if lvl <= 30 then return 30 + (lvl - 20) * 0.5 end
+  return 35 -- teto (nível 30 é o máximo)
 end
 VCS.bonusPctForLevel = bonusPctForLevel
 

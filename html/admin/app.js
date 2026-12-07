@@ -243,8 +243,9 @@
   }
 
   /* ---------- EXPERIÊNCIA (por FAC) ---------- */
-  // CURVA DE BONUS (pessoal e fac): 1% ate o n5 · 2% do n6 ao n10 · 3% do n11 ao n50 · 5% acima
-  const xpPct = l => { l = Math.max(0, Math.floor(l || 0)); if (l <= 5) return l; if (l <= 10) return 5 + (l - 5) * 2; if (l <= 50) return 15 + (l - 10) * 3; return 135 + (l - 50) * 5; };
+  // CURVA DE BONUS (v2.4.35, teto no n30): +1% ate n5 · +2% n6-10 · +1.5% n11-20 · +0.5% n21-30 (35% teto)
+  const xpPct = l => { l = Math.max(0, Math.floor(l || 0)); if (l <= 5) return l; if (l <= 10) return 5 + (l - 5) * 2; if (l <= 20) return 15 + (l - 10) * 1.5; if (l <= 30) return 30 + (l - 20) * 0.5; return 35; };
+  const XP_REQS_30 = [25, 60, 150, 240, 360, 500, 770, 900, 1300, 1700, 2100, 2600, 3250, 4050, 5000, 6300, 7900, 9850, 12300, 15400, 19250, 24000, 30000, 37500, 47000, 58500, 73000, 91000, 114000, 142500];
 
   function vExperiencia() {
     const { facs, ids, f } = ensureSelFac();
@@ -274,7 +275,7 @@
     }
 
     return `<h2 class="chop-h">Experiência</h2>
-      <div class="chop-alert"><div><b>XP DUPLA:</b> cada desmanche dá <b>+1 EXP PESSOAL</b> a cada participante <b>e +1 EXP à FAC</b>. Nível pessoal = bônus só seu quando você pilota. Nível da fac = requisitos escalados pelos membros setados; o bônus vale para <b>todos</b>. Curva (pessoal e fac): <b>+1%</b> até o n5 · <b>+2%</b> do n6 ao n10 · <b>+3%</b> do n11 ao n50 · <b>+5%</b> acima. Os dois bônus <b>SOMAM</b> no pagamento final.</div></div>
+      <div class="chop-alert"><div><b>XP DUPLA:</b> cada desmanche dá <b>+1 EXP PESSOAL</b> a cada participante <b>e +1 EXP à FAC</b>. Nível pessoal = bônus só seu quando você pilota. Nível da fac = requisitos escalados pelos membros setados; o bônus vale para <b>todos</b>. Curva (pessoal e fac): <b>+1%</b> até o n5 · <b>+2%</b> do n6 ao n10 · <b>+1,5%</b> do n11 ao n20 · <b>+0,5%</b> do n21 ao n30 — TETO <b>+35%</b> no nível 30 (máximo). Os dois bônus <b>SOMAM</b> no pagamento final.</div></div>
 
       <div class="chop-sect"><h3>Selecionar fac</h3>
         <div class="chop-rows"><div class="chop-field"><label>Fac</label><select id="xp-fac-sel">${facOpts}</select></div></div>
@@ -597,7 +598,7 @@
             bonusPorLevel: 0.01,
             xpPerChop: 1,
             growth: Math.max(1, Math.min(3, num($('#xp-growth').value, 1.35))),
-            req: req.length ? req : (D.economy?.xp?.req || [25,60,150,240,360,500,770,900,1300])
+            req: req.length ? req : (D.economy?.xp?.req || XP_REQS_30)
           };
           save('facs', { facs: facsPayload() });
           toast(true, 'Progressão compartilhada da fac salva.');
@@ -627,7 +628,7 @@
               bonusPorLevel: 0.01,
               xpPerChop: 1,
               growth: Math.max(1, Math.min(3, num($('#xp-g-growth').value, 1.35))),
-              req: req.length ? req : (D.economy?.xp?.req || [25,60,150,240,360,500,770,900,1300])
+              req: req.length ? req : (D.economy?.xp?.req || XP_REQS_30)
             }
           });
           toast(true, 'Padrão global de XP salvo.');
