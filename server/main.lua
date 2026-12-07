@@ -584,13 +584,9 @@ VCS.bonusPctForLevel = bonusPctForLevel
 
 local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
   local econ = Cfg.economy or {}
-  -- v2.3.8 BALANCE DO DONO: CARÇA MIN $150 / MAX $2.500.000
-  local vc = econ.valCarro or { pct = 0.12, min = 150, max = 2500000 }
   local entry = Cfg.vehicles.values[name]
   local price = (entry and tonumber(entry.value)) or (tonumber(Cfg.vehicles.default) or 0)
   local clsMul = ((econ.valClasse or {})[cat] or 1.0)
-  local carv = math.floor(price * (tonumber(vc.pct) or 0.12) * clsMul)
-  carv = clampn(carv, 150, 2500000, carv)
 
   -- RODAS (mods validados: o client só INFORMA; servidor recalcula)
   -- v2.3.8 BALANCE DO DONO: pagamento = METADE do valor de LOJA da roda
@@ -632,11 +628,14 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
   -- v2.4.13: BATERIA REMOVIDA DO SISTEMA (decisão do dono)
   -- Rodas (metade da loja LSC: 1.000→10.000) e motor (N1–N4: 6k→24k)
   -- seguem a fórmula exata do dono.
+  -- v2.4.43 (regra 15 do dono): CLAMPS MÁXIMOS REMOVIDOS — o % puro
+  -- escala com o carro; pisos mínimos do dono mantidos. Sem tuning =
+  -- valor BAIXO (roda padrão $1k + motor N1 $6k); tunado sobe por nível.
   local pricePc = math.max(0, math.floor(price * clsMul))
   local vp = {
-    porta   = clampn(math.floor(pricePc * 0.020), 1500, 15000, 1500),
-    hood    = clampn(math.floor(pricePc * 0.025), 2000, 20000, 2000),
-    trunk   = clampn(math.floor(pricePc * 0.025), 2000, 20000, 2000),
+    porta   = math.max(1500, math.floor(pricePc * 0.020)),
+    hood    = math.max(2000, math.floor(pricePc * 0.025)),
+    trunk   = math.max(2000, math.floor(pricePc * 0.025)),
   }
   -- VIDA REAL: pecasShare = % do preço do veículo por peça (porta/capô/mala);
   -- capô vale 20% mais e porta-mala 10% menos (do tamanho/valor real).
@@ -676,8 +675,47 @@ local function calcEstimate(veh, name, cat, wc, mods, hasEngine)
     if availableParts[key] then partsSum = partsSum + value; partsTotal = partsTotal + 1 end
   end
 
+  -- v2.4.43: TUNING VALE DINHEIRO (regra do dono: carro tunado é CARO,
+  -- sem tuning é BAIXO; aéreo/terrestre/náutico). Cada peça INSTALADA da
+  -- LSC entra: performance por NÍVEL (freio/trans/susp/blindagem),
+  -- toggles (turbo/xenon/fumaça) e visuais (aerofólio, escapamento,
+  -- parachoques... slot por slot). Valores via econ.tuning (editáveis).
+  local eT = type(econ.tuning) == 'table' and econ.tuning or {}
+  local perfVal = {
+    [12] = tonumber(eT.freios) or 2000,
+    [13] = tonumber(eT.transmissao) or 2500,
+    [15] = tonumber(eT.suspensao) or 2000,
+    [16] = tonumber(eT.blindagem) or 1500,
+  }
+  local tunVal, tunCount = 0, 0
+  local fullMods = type(mods) == 'table' and mods.fullMods or nil
+  if type(fullMods) == 'table' then
+    for mt = 0, 49 do
+      if mt < 17 or mt > 22 then
+        -- 11 (motor) e 23/24 (rodas) já têm fórmula própria do dono — fora daqui
+        if mt ~= 11 and mt ~= 23 and mt ~= 24 then
+          local mi = tonumber(fullMods[tostring(mt)])
+          if mi and mi >= 0 then
+            tunVal = tunVal + ((perfVal[mt] or math.max(500, math.floor(pricePc * 0.005))) * (mi + 1))
+            tunCount = tunCount + 1
+          end
+        end
+      end
+    end
+  end
+  -- Toggles (18 turbo · 20 fumaça · 22 xenon) — fora do scan acima
+  if type(mods) == 'table' and mods.turbo == true then tunVal = tunVal + (tonumber(eT.turbo) or 5000) end
+  if type(mods) == 'table' and mods.xenon == true then tunVal = tunVal + (tonumber(eT.xenon) or 1500) end
+  if type(mods) == 'table' and mods.smoke == true then tunVal = tunVal + (tonumber(eT.smoke) or 1000) end
+
+  -- v2.4.43 REBALANCE (REGRAS 15 do dono): a SOMA DAS PEÇAS (rodas + peças
+  -- + motor + tuning) = 90% DO VALOR ESTIMADO; a carcaça é o RESTO (1/9
+  -- das peças), clamp $150–$2.500.000 mantido.
+  local piecesAll = wheelv + partsSum + enginev + tunVal
+  local carv = clampn(math.floor(piecesAll / 9), 150, 2500000, 150)
+
   return {
-    car = carv, wheels = wheelv, engine = enginev,
+    car = carv, wheels = wheelv, engine = enginev, tuning = tunVal, tuningCount = tunCount,
     partsFull = partsFull, partsSum = partsSum, availableParts = availableParts,
     partsTotal = partsTotal,
     total = carv + wheelv + partsSum + enginev,

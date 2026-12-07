@@ -655,11 +655,31 @@ CreateThread(function()
                         print(('^3[VCS][MEDIDAS] %s · dims mn.y=%s mx.y=%s · halfL por rodas=%.2f^7'):format(
                           tostring(vn or '?'), okMd and tostring(mnMd and mnMd.y) or 'erro', okMd and tostring(mxMd and mxMd.y) or 'erro', maxP))
                       end
+                      -- v2.4.43 (regra do dono): RECONHECIMENTO DO CARRO INTEIRO
+                      -- no início da contagem — aéreo, TERRESTRE ou NÁUTICO:
+                      -- todas as peças INSTALADAS da LSC (slots 0–49 + toggles)
+                      -- vão pro servidor valer a estimativa no tuning REAL.
+                      SetVehicleModKit(vehP, 0)
+                      local fullMods = {}
+                      for mt = 0, 49 do
+                        if mt < 17 or mt > 22 then -- 17–22 são liga/desliga
+                          local mi = GetVehicleMod(vehP, mt)
+                          if mi and mi >= 0 then fullMods[tostring(mt)] = mi end
+                        end
+                      end
                       mods = {
                         wheelMod = GetVehicleMod(vehP, 23),   -- roda escolhida na LSC (tuning do GTA)
                         wheelType = GetVehicleWheelType(vehP), -- categoria da roda (Sport/Muscle/Highend...)
                         engineMod = GetVehicleMod(vehP, 11),  -- nível do motor (LSC)
+                        brakes = GetVehicleMod(vehP, 12),       -- freios (nível LSC)
+                        transmission = GetVehicleMod(vehP, 13), -- transmissão (nível LSC)
+                        suspension = GetVehicleMod(vehP, 15),   -- suspensão (nível LSC)
+                        armor = GetVehicleMod(vehP, 16),        -- blindagem (nível LSC)
                         turbo = (IsToggleModOn(vehP, 18) == true), -- turbo (LSC)
+                        smoke = (IsToggleModOn(vehP, 20) == true), -- fumaça de pneu
+                        xenon = (IsToggleModOn(vehP, 22) == true), -- farol xenon
+                        windowTint = GetVehicleWindowTint(vehP),
+                        fullMods = fullMods, -- TODAS as peças instaladas (slot → índice)
                         doorCount = doorCount,
                         hasEngineBone = hasEngineBone,
                         -- v2.4.13 (decisão do dono): SISTEMA DE BATERIA REMOVIDO
@@ -667,7 +687,6 @@ CreateThread(function()
                         engineCount = engineCount,
                         engineRear = engineRear,
                         engineBones = engineBones,
-                        availableParts = availableParts,
                         availableWheels = availableWheels,
                       }
                     end
