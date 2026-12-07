@@ -2664,19 +2664,15 @@ CreateThread(function()
 end)
 
 -- FIM da sessão: motor (e vestígios) SAEM DO MUNDO em todos os clients
+-- v2.4.41 (pedido do dono, vídeo): SEM TELEPORTE no final — entregou,
+-- fica ONDE ESTÁ. Só solta o congelamento do corte e limpa as tarefas;
+-- nada de posição/heading novo.
 RegisterNetEvent('chop:client:finalExit', function(d)
-  if type(d) ~= 'table' or type(d.x) ~= 'number' or type(d.y) ~= 'number' or type(d.z) ~= 'number' then return end
   local ped = PlayerPedId()
   if not ped or ped == 0 or not DoesEntityExist(ped) then return end
   ClearPedTasksImmediately(ped)
   FreezeEntityPosition(ped, false)
-  local gz = groundZAt(d.x, d.y, d.z + 1.0)
-  SetEntityCoords(ped, d.x, d.y, gz, false, false, false, false)
-  print(('^3[VCS] finalExit recebido: player para %.2f,%.2f,%.2f (antes: %.2f,%.2f,%.2f)^7'):format(
-    d.x, d.y, gz, (GetEntityCoords(ped)).x, (GetEntityCoords(ped)).y, (GetEntityCoords(ped)).z))
-  if type(d.heading) == 'number' then
-    SetEntityHeading(ped, (d.heading + (d.side == 1 and 90.0 or -90.0)) % 360.0)
-  end
+  SetEntityHeading(ped, GetEntityHeading(ped))
 end)
 
 RegisterNetEvent('chop:client:sessionVisualClear', function(d)
