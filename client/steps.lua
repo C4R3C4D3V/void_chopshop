@@ -405,6 +405,36 @@ local function partAnchor(veh, def)
   return GetOffsetFromEntityInWorldCoords(veh, x, y, z)
 end
 
+-- v2.4.29 (decisão do dono): o MOTOR nasce NO MESMO LUGAR do círculo de
+-- corte do CAPÔ (motor frente) ou do PORTA-MALA (motor traseiro) —
+-- reaproveita o partAnchor da própria peça. Fallback: bico do carro pelos
+-- bones das RODAS (nunca quebram).
+local function enginePanelAnchor(veh, rear)
+  local wantKey = rear and 'trunk' or 'hood'
+  for _, def in ipairs(PART_DEFS) do
+    if def.key == wantKey then
+      local p = partAnchor(veh, def)
+      if p then return p end
+      break
+    end
+  end
+  local vc = GetEntityCoords(veh)
+  local f = GetEntityForwardVector(veh)
+  local maxProj = 0.0
+  for _, wbn in ipairs({ 'wheel_lf', 'wheel_rf', 'wheel_lr', 'wheel_rr', 'wheel_lm', 'wheel_rm' }) do
+    local wbi = GetEntityBoneIndexByName(veh, wbn)
+    if wbi ~= -1 then
+      local wp = GetWorldPositionOfEntityBone(veh, wbi)
+      if wp then
+        local ap = math.abs((wp.x - vc.x) * f.x + (wp.y - vc.y) * f.y)
+        if ap > maxProj then maxProj = ap end
+      end
+    end
+  end
+  local halfL = (maxProj > 0.5) and math.min(3.6, math.max(1.6, maxProj + 0.2)) or 2.0
+  return GetOffsetFromEntityInWorldCoords(veh, 0.0, rear and -(halfL * 0.75) or (halfL * 0.75), 0.0)
+end
+
 -- ---------------------------------------------------------------
 -- RODAS DINÂMICAS: motos 2 · carros 4 · 6 rodas · o que vier
 -- (bones reais do veículo, com cache)
@@ -3177,51 +3207,50 @@ StepsOne = function(netId, s, ped, pc)
             -- ---- PEÇAS: cortar — movido para a THREAD PRÓPRIA (cortes diretos, sem minigame) ----
             -- (fica logo após a thread do DEPÓSITO no fim do arquivo)
 
-            -- ---- MOTOR: só aparece DEPOIS de TODAS as rodas + TODAS as peças ----
+            -- =============================================================
+            -- MOTOR (v2.4.29 — REFEITO, decisão do dono)
+            -- O motor é 100% VISUAL (sem bone) e fica travado ENQUANTO o
+            -- painel de acesso está no lugar:
+            --   · motor FRENTE = CAPÔ · motor TRASEIRO = PORTA-MALA
+            --   · painel NO LUGAR  → círculo de motor TRAVADO na posição
+            --     ("corte o CAPÔ/PORTA-MALA com o maçarico")
+            --   · painel CORTADO   → NA HORA libera o círculo azul + ícone +
+            --     [E] NO MESMO LUGAR do círculo do painel — só exige a CHAVE
+            --     DE RODA na mão → minigame dos 8 parafusos (MANTIDO)
+            --   · parafusos saídos → motor CAI NO CHÃO na FRENTE ou TRASEIRA
+            --     do carro (engineDropPos, fluxo já existente)
+            -- =============================================================
             local engineReady = false
-            do
-              local wt3, wn3 = 0, (s.wheelCount or 4)
-              for _, w3 in pairs(s.wheels or {}) do if w3 then wt3 = wt3 + 1 end end
-              local pt3, pn3 = 0, (s.partsTotal or 0)
-              for _, p3 in pairs(s.parts or {}) do if p3 then pt3 = pt3 + 1 end end
-              -- ACESSO POR BONE (v2.3.7): motor na FRENTE = capô; na TRASEIRA
-              -- (infernus e demais motores traseiros) = PORTA-MALA. Painel
-              -- inexistente no modelo não exige (peças opcionais — decisão).
-              local accessKey = s.engineRear and 'trunk' or 'hood'
-              local apAcc = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[accessKey])
-              local hoodOk = (not apAcc) or (s.parts and s.parts[accessKey] == true)
-              engineReady = (wt3 >= wn3) and hoodOk
-            end
-            if s.hasEngine ~= false and wrenchOk and not s.engineOut and not s.carrying and engineReady then
-              -- v2.4.23 DIAGNÓSTICO: por que o [E] do motor NÃO aparece —
-              -- imprime TODAS as variáveis do gate a cada 3s (perto do carro)
-              -- v2.4.24: wt3/wn3 são LOCAIS do bloco do engineReady —
-              -- recalcular aqui (o nil quebrava o format e MATAVA a thread
-              -- de prompts a cada frame — matava o [E] junto!)
-              if not s.engineOut and GetGameTimer() > (engDbgT or 0) then
+            local accessKey = s.engineRear and 'trunk' or 'hood'
+            local apAcc = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[accessKey])
+            local painelOk = (not apAcc) or (s.parts and s.parts[accessKey] == true)
+            engineReady = painelOk
+            local ep = enginePanelAnchor(veh, s.engineRear == true)
+            if s.hasEngine ~= false and not s.engineOut and not s.carrying and ep and #(pc - GetEntityCoords(veh)) < 15.0 then
+              -- DIAGNÓSTICO (1x/3s): prova do gate no F8 do dono
+              if GetGameTimer() > (engDbgT or 0) then
                 engDbgT = GetGameTimer() + 3000
                 local wD, nD = 0, (s.wheelCount or 4)
                 for _, wD2 in pairs(s.wheels or {}) do if wD2 then wD = wD + 1 end end
-                local aD = s.engineRear and 'trunk' or 'hood'
-                local apD = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[aD])
-                local hD = (not apD) or (s.parts and s.parts[aD] == true)
-                local epD = engineDropPos(veh, s.engineCur or 1)
-                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s ready=%s rodas=%s/%s acess=%s temAcess=%s painelOk=%s ep=%s d=%s dCarro=%s^7'):format(
-                  tostring(wrenchOk), tostring(torchOk), tostring(s.engineOut), tostring(s.carrying), tostring(engineReady),
-                  tostring(wD), tostring(nD), tostring(aD), tostring(apD ~= nil), tostring(hD),
-                  tostring(epD ~= nil), epD and string.format('%.1f', #(pc - epD)) or '-', string.format('%.1f', #(pc - GetEntityCoords(veh)))))
+                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s painel=%s(%s) rodas=%s/%s dPainel=%s dCarro=%s^7'):format(
+                  tostring(wrenchOk), tostring(torchOk), tostring(s.engineOut), tostring(s.carrying),
+                  tostring(accessKey), tostring(painelOk), tostring(wD), tostring(nD),
+                  string.format('%.1f', #(pc - ep)), string.format('%.1f', #(pc - GetEntityCoords(veh)))))
               end
-              local ep = engineDropPos(veh, s.engineCur or 1)
-              if ep and #(pc - ep) < 12.0 then
+              if not painelOk then
+                -- TRAVADO: o painel de acesso (capô/porta-mala) ainda está no carro
                 discCircle('motor', ep.x, ep.y, ep.z, 0.5)
-              end
-              if ep and #(pc - ep) < 2.5 then
+                drawTxt3D(ep.x, ep.y, ep.z + 0.6,
+                  s.engineRear and '~r~MOTOR TRAVADO: corte o ~y~PORTA-MALA~r~ com o maçarico'
+                    or '~r~MOTOR TRAVADO: corte o ~y~CAPÔ~r~ com o maçarico', 0.42)
+              elseif wrenchOk then
+                -- LIBERADO: painel fora + CHAVE na mão → círculo azul + [E]
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
                 local engLbl = ((s.engineCount or 1) > 1)
                   and ('[E] SOLTAR O MOTOR %d/%d'):format(s.engineCur or 1, s.engineCount or 1)
                   or '[E] SOLTAR O MOTOR'
                 drawTxt3D(ep.x, ep.y, ep.z + 0.6, engLbl, 0.45)
-                if IsControlJustPressed(0, 38) then
-                  -- O MOTOR SOLTA do carro
+                if #(pc - ep) < 2.5 and IsControlJustPressed(0, 38) then
                   -- SNAP: de frente para o motor
                   do
                     local pcS = GetEntityCoords(PlayerPedId())
@@ -3230,7 +3259,7 @@ StepsOne = function(netId, s, ped, pc)
                     if dl > 0.05 then d = d / dl end
                     snapTo(vector3(ep.x + d.x * 1.0, ep.y + d.y * 1.0, pcS.z), ep)
                   end
-                  -- MINIGAME INSTANTÂNEO: sem contagem — apertou [E], abriu
+                  -- MINIGAME INSTANTÂNEO (MANTIDO): apertou [E], abriu — 8 parafusos
                   engineGame = { netId = netId }
                   do
                     local egPed = PlayerPedId()
@@ -3245,38 +3274,12 @@ StepsOne = function(netId, s, ped, pc)
                   SetNuiFocus(true, true)
                   SendNUIMessage({ action = 'chopEngineGame' })
                 end
+              else
+                -- NUNCA silencioso (regra 16): liberado mas SEM A CHAVE na mão
+                discCircle('motor', ep.x, ep.y, ep.z, 0.5)
+                drawTxt3D(ep.x, ep.y, ep.z + 0.6, '~r~PEGUE A ~y~CHAVE DE RODA~r~ NA BANCADA para soltar o motor', 0.42)
               end
             end
-
-            -- v2.4.13/19: motor pronto mas SEM A CHAVE na mão = nunca silencioso
-            -- (raio esticado pro carro INTEIRO: o aviso aparece de qualquer
-            -- lado do carro, não só perto do ponto de queda)
-            if s.hasEngine ~= false and not wrenchOk and not s.engineOut and not s.carrying and engineReady and #(pc - GetEntityCoords(veh)) < 15.0 then
-              local epH = engineDropPos(veh, s.engineCur or 1)
-              if epH then
-                drawTxt3D(epH.x, epH.y, epH.z + 0.6, '~r~PEGUE A ~y~CHAVE DE RODA~r~ NA BANCADA~r~ para soltar o motor', 0.42)
-              end
-            end
-            -- v2.4.22 (decisão do dono: NUNCA silêncio): motor ainda travado =
-            -- o jogo DIZ o motivo exato na tela (quantas rodas faltam ou qual
-            -- painel de acesso falta)
-            if s.hasEngine ~= false and not s.engineOut and not s.carrying and not engineReady and #(pc - GetEntityCoords(veh)) < 15.0 then
-              local wt4, wn4 = 0, (s.wheelCount or 4)
-              for _, w4 in pairs(s.wheels or {}) do if w4 then wt4 = wt4 + 1 end end
-              local ak4 = s.engineRear and 'trunk' or 'hood'
-              local ap4 = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[ak4])
-              local ho4 = (not ap4) or (s.parts and s.parts[ak4] == true)
-              local motivo = (wt4 < wn4) and ('tire TODAS as RODAS ~w~(' .. wt4 .. '/' .. wn4 .. ')')
-                or (not ho4 and (ak4 == 'trunk' and 'tire o ~y~PORTA-MALA~r~ antes' or 'tire o ~y~CAPÔ~r~ antes'))
-                or nil
-              if motivo then
-                local epD = engineDropPos(veh, s.engineCur or 1)
-                if epD then
-                  drawTxt3D(epD.x, epD.y, epD.z + 0.6, '~r~MOTOR: ' .. motivo, 0.42)
-                end
-              end
-            end
-
             -- ---- MOTOR NO CHÃO: prompt de pegar NA MÃO ----
             local engineGroundObj = enginePropObj[netId]
             if s.hasEngine ~= false and s.engineOut and not s.engineStored then

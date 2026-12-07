@@ -1325,26 +1325,10 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     -- PENDENTE: aguardando o client confirmar que o prop do motor CAIU (o
     -- motor só vira 'FORA' quando o prop nasce de verdade — sem 'FORA' fantasma)
     if s.engineOut or (s.enginePending and (os.clock() - s.enginePending) < 15) then return end
-    -- SEM EXCEÇÃO: TODAS as rodas + TODAS as peças fora do veículo ANTES do motor
-    do
-      local wt, wn = 0, (s.wheelCount or 4)
-      for _, w in pairs(s.wheels) do if w then wt = wt + 1 end end
-      local pt, pn = 0, (s.partsTotal or 0)
-      for _, p in pairs(s.parts) do if p then pt = pt + 1 end end
-      -- PEÇAS OPCIONAIS (decisão do dono): só as RODAS bloqueiam o motor
-      if wt < wn then
-        notify(src, '~r~Tire TODAS as RODAS antes de soltar o motor.')
-        return
-      end
-    end
-    if (s.partsTotal or 0) <= 0 and not (s.torch[src] or s.tool[src] == 'torch') then
-      -- MOTO: não há peças, então a única exigência extra é o MAÇARICO
-      notify(src, '~r~Pegue o MAÇARICO na bancada para soltar o motor da moto.')
-      return
-    end
-    -- FATOS MOTOS: sem CAPÔ e sem PEÇAS — o motor solta com o MAÇARICO logo
-    -- depois das 2 RODAS (o próprio fluxo da moto). A checagem de eixo é
-    -- genérica e à prova de add-on.
+    -- v2.4.29 (decisão do dono): SÓ o PAINEL DE ACESSO libera o motor —
+    -- capô (frente) / porta-mala (traseira). Rodas/peças NÃO bloqueiam mais.
+    -- FATOS MOTOS: sem CAPÔ e sem PEÇAS — o motor solta com a CHAVE logo
+    -- depois das 2 rodas ficarem opcionais (a checagem de eixo é genérica).
     if not vehOk or #(pc - GetEntityCoords(veh)) > 6.0 then
       notify(src, '~r~Fique junto ao veículo para retirar o motor.')
       return
