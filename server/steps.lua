@@ -380,6 +380,10 @@ RegisterNetEvent('chop:server:stepStart', function(netId, wc, dc)
     engineCount = math.floor(math.max(1, math.min(6, tonumber(ses.engineCount) or 1))),
     enginesDone = 0, engineCur = 1,
     engineBones = type(ses.engineBones) == 'table' and ses.engineBones or nil,
+    -- v2.4.28 (RAIZ do bug do motor: esta tabela NUNCA copiava engineRear —
+    -- o sync mandava false e o cliente usava 'hood' mesmo em motor TRASEIRO;
+    -- prova do dono: servidor decidiu TRASEIRO mas o F8 mostrava acess=hood)
+    engineRear = ses and ses.engineRear == true or false,
     partLocks = {}, hasEngine = ses.hasEngine ~= false,
     wheelCount = wc,
     wheelIndices = type(ses.wheelIndices) == 'table' and ses.wheelIndices or {},

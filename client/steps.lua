@@ -3206,10 +3206,10 @@ StepsOne = function(netId, s, ped, pc)
                 local apD = (s.estFull and s.estFull.availableParts and s.estFull.availableParts[aD])
                 local hD = (not apD) or (s.parts and s.parts[aD] == true)
                 local epD = engineDropPos(veh, s.engineCur or 1)
-                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s ready=%s rodas=%s/%s acess=%s temAcess=%s painelOk=%s ep=%s d=%s^7'):format(
+                print(('^3[VCS][MOTOR] kr=%s tc=%s out=%s carry=%s ready=%s rodas=%s/%s acess=%s temAcess=%s painelOk=%s ep=%s d=%s dCarro=%s^7'):format(
                   tostring(wrenchOk), tostring(torchOk), tostring(s.engineOut), tostring(s.carrying), tostring(engineReady),
                   tostring(wD), tostring(nD), tostring(aD), tostring(apD ~= nil), tostring(hD),
-                  tostring(epD ~= nil), epD and string.format('%.1f', #(pc - epD)) or '-'))
+                  tostring(epD ~= nil), epD and string.format('%.1f', #(pc - epD)) or '-', string.format('%.1f', #(pc - GetEntityCoords(veh)))))
               end
               local ep = engineDropPos(veh, s.engineCur or 1)
               if ep and #(pc - ep) < 12.0 then
