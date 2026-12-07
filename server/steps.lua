@@ -1334,9 +1334,11 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     if s.carrying[src] then
       notify(src, '~y~Guarde o que está carregando primeiro.'); return
     end
-    -- PENDENTE: aguardando o client confirmar que o prop do motor CAIU (o
-    -- motor só vira 'FORA' quando o prop nasce de verdade — sem 'FORA' fantasma)
-    if s.engineOut or (s.enginePending and (os.clock() - s.enginePending) < 15) then return end
+    -- v2.4.36 (decisão do dono: fluxo ÚNICO, sem fantasma): minigame acaba →
+    -- motor FORA na hora (o estado NÃO depende mais do confirm visual do
+    -- prop — prova do dono: o [E] voltava e o motor nunca caía). O prop é
+    -- só o visual; se ele falhar, o cliente refaz o visual sozinho.
+    if s.engineOut then return end
     -- v2.4.29 (decisão do dono): SÓ o PAINEL DE ACESSO libera o motor —
     -- capô (frente) / porta-mala (traseira). Rodas/peças NÃO bloqueiam mais.
     -- FATOS MOTOS: sem CAPÔ e sem PEÇAS — o motor solta com a CHAVE logo
@@ -1345,23 +1347,21 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
       notify(src, '~r~Fique junto ao veículo para retirar o motor.')
       return
     end
-    s.enginePending = os.clock()
+    s.enginePending = nil
+    s.engineOut = true
+    s.engineBy = nil
     s.engineQual = 100 -- levar manualmente, sem carrinho: pagamento integral do motor
-    print(('^3[VCS][motor-SRV] %s completou o minigame -> aguardando prop nascer (pending 15s)^7'):format(GetPlayerName(src) or src))
+    print(('^3[VCS][motor-SRV] %s completou o minigame -> MOTOR FORA (estado imediato)^7'):format(GetPlayerName(src) or src))
     sendNearbyVisual(netId, 'chop:client:engineOut', { netId = netId, player = src })
     push(netId)
 
   elseif act == 'engineConfirm' then
-    -- enginePending vive em steps[netId] (estado das etapas), NÃO em VCS.sessions
+    -- v2.4.36: o estado já é imediato no 'engine' — o confirm é só
+    -- compatibilidade (o fluxo funciona sem ele).
     local s2 = steps[netId]
-    if not s2 or not s2.enginePending then return end
-    s2.enginePending = nil
-    -- v2.4.31 (RAIZ: 'ok' era variável GLOBAL nil — o confirm NUNCA era
-    -- aceito, engineOut nunca virava true e o [E] SOLTAR O MOTOR ficava
-    -- lá pra sempre após o minigame; prova do dono: 8 parafusos saídos e
-    -- nada). O cliente manda o ok na 4ª posição (quality).
+    if not s2 or s2.engineOut then return end
+    -- v2.4.31: o cliente manda o ok na 4ª posição (quality) — nunca em 'ok'
     local okC = (quality == true) or (idx == true)
-    print(('^3[VCS][motor-SRV] confirm recebido de %s (ok=%s)^7'):format(GetPlayerName(src) or src, tostring(okC)))
     if okC then
       s2.engineOut = true
       if VCS.logEvent then VCS.logEvent(src, 'SOLTOU o MOTOR do ' .. tostring(s2.model or netId)) end
