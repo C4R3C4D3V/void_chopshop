@@ -3449,10 +3449,21 @@ CreateThread(function()
           end
           if #(pc - bp) > 15.0 then return end -- círculo da armazenagem visível até 15m
           discCircle('store', bp.x, bp.y, bp.z, 0.55)
-          -- SETA VERDE em cima do ponto (mesma ideia da seta da bancada)
+          -- SETA VERDE em cima do ponto (v2.4.36: em TELA — nunca escondida)
           local bobG = 0.85 + math.sin((GetGameTimer() % 2000) / 2000 * math.pi * 2) * 0.12
-          DrawMarker(2, bp.x, bp.y, bp.z + bobG, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.30, 0.30, 0.30,
-            90, 255, 120, 220, false, true, 2, false, nil, nil, false)
+          do
+            local onG, gx, gy = World3dToScreen2d(bp.x, bp.y, bp.z + bobG)
+            if onG then
+              SetTextFont(4)
+              SetTextScale(0.55, 0.55)
+              SetTextColour(90, 255, 120, 220)
+              SetTextCentre(true)
+              SetTextOutline()
+              BeginTextCommandDisplayText('STRING')
+              AddTextComponentSubstringPlayerName('▼')
+              EndTextCommandDisplayText(gx, gy)
+            end
+          end
           if #(pc - bp) < 2.6 then
             drawTxt3D(bp.x, bp.y, bp.z + 0.8, '[E] ENTREGAR NA ARMAZENAGEM', 0.45)
             if IsControlJustPressed(0, 38) then
