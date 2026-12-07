@@ -1561,7 +1561,9 @@ local function updateHeld(toolHeld)
         toff.z or (cutPoseOn and 0.02 or -0.02),
         toff.rx or (cutPoseOn and 0.0 or -90.0),
         toff.ry or 0.0,
-        toff.rz or (cutPoseOn and 0.0 or 90.0))
+        -- v2.4.46 (dono): TORÇÃO -80° no eixo do prop — o bico gira pra
+        -- FRENTE (só o giro do próprio eixo, sem mover/sem de ponta-cabeça)
+        toff.rz or (cutPoseOn and -80.0 or 90.0))
     end
   elseif not wantWrench and heldWrench then
     if DoesEntityExist(heldWrench) then DeleteEntity(heldWrench) end
@@ -3796,7 +3798,8 @@ RegisterCommand('tochalive', function(_, args)
     if not tochaCfg then
       if tochaMode == 'corte' then
         local toff = currentTorchCutOffset()
-        tochaCfg = { toff.x or -0.04, toff.y or 0.12, toff.z or 0.02, toff.rx or 0.0, toff.ry or 0.0, toff.rz or 0.0 }
+        -- v2.4.46: torção -80° padrão (bico pra frente, eixo do prop)
+        tochaCfg = { toff.x or -0.04, toff.y or 0.12, toff.z or 0.02, toff.rx or 0.0, toff.ry or 0.0, toff.rz or -80.0 }
       else
         local toff = (VCS.Defaults and VCS.Defaults.tools and VCS.Defaults.tools.torch and VCS.Defaults.tools.torch.offset) or {}
         tochaCfg = { toff.x or 0.10, toff.y or 0.02, toff.z or -0.10, toff.rx or 0.0, toff.ry or 0.0, toff.rz or 0.0 }
