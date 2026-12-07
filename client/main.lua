@@ -594,6 +594,27 @@ CreateThread(function()
                         availableParts.trunk and 'sim' or 'nao',
                         hasEngineBone and 'sim' or 'nao', vc))
                       end
+                      -- v2.4.30 PROVA DAS MEDIDAS: GetModelDimensions deste
+                      -- addon devolve comprimento INFLADO (~24m) — era ele que
+                      -- mandava o ponto de queda do motor 20m+ longe (a queda
+                      -- agora usa os bones das rodas; este print só prova).
+                      do
+                        local okMd, mnMd, mxMd = pcall(GetModelDimensions, GetEntityModel(vehP))
+                        local fD = GetEntityForwardVector(vehP)
+                        local maxP = 0.0
+                        for _, wbn in ipairs({ 'wheel_lf', 'wheel_rf', 'wheel_lr', 'wheel_rr' }) do
+                          local bi2 = GetEntityBoneIndexByName(vehP, wbn)
+                          if bi2 ~= -1 then
+                            local w2 = GetWorldPositionOfEntityBone(vehP, bi2)
+                            if w2 then
+                              local a2 = math.abs((w2.x - vehicleCoords.x) * fD.x + (w2.y - vehicleCoords.y) * fD.y)
+                              if a2 > maxP then maxP = a2 end
+                            end
+                          end
+                        end
+                        print(('^3[VCS][MEDIDAS] %s · dims mn.y=%s mx.y=%s · halfL por rodas=%.2f^7'):format(
+                          tostring(vn or '?'), okMd and tostring(mnMd and mnMd.y) or 'erro', okMd and tostring(mxMd and mxMd.y) or 'erro', maxP))
+                      end
                       mods = {
                         wheelMod = GetVehicleMod(vehP, 23),   -- roda escolhida na LSC (tuning do GTA)
                         wheelType = GetVehicleWheelType(vehP), -- categoria da roda (Sport/Muscle/Highend...)
