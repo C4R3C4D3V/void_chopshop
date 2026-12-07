@@ -1063,9 +1063,12 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
       notify(src, '~b~Chave de roda DEVOLVIDA à bancada.')
       push(netId); return
     end
+    -- v2.4.25 (decisão do dono: TROCA DIRETA na bancada) — segurando o
+    -- maçarico e clicando na CHAVE: devolve o maçarico E pega a chave na
+    -- mesma troca (o fluxo de pegar a chave abaixo já devolve o maçarico).
     if s.torch[src] or s.tool[src] == 'torch' then
-      notify(src, '~y~Devolva o maçarico antes de pegar a chave.')
-      return
+      notify(src, '~b~Maçarico devolvido — pegando a ~y~CHAVE DE RODA~b~...')
+      -- SEM return: cai direto no fluxo de pegar a chave abaixo
     end
     -- TOLERANTE: sem ponto de bancada configurado, pode pegar perto do carro
     local bpt = bptD
@@ -1100,9 +1103,12 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
       notify(src, '~y~Este veículo não tem peças de maçarico (só rodas e motor).')
       return
     end
+    -- v2.4.25: TROCA DIRETA — segurando a CHAVE e clicando no MAÇARICO:
+    -- devolve a chave E pega o maçarico na mesma troca (o fluxo abaixo já
+    -- limpa s.wrench antes de dar o maçarico).
     if s.wrench[src] or s.tool[src] == 'wrench' then
-      notify(src, '~y~Devolva a chave antes de pegar o maçarico.')
-      return
+      notify(src, '~b~Chave devolvida — pegando o ~y~MAÇARICO~b~...')
+      -- SEM return: cai direto no fluxo de pegar o maçarico abaixo
     end
     -- TOLERANTE: sem ponto de bancada configurado, pode pegar perto do carro
     local bpt = bptD

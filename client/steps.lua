@@ -309,24 +309,38 @@ local function engineDropPos(veh, ei)
   -- motor na TRASEIRA (porta-mala, infernus): cai NO CHÃO ATRÁS do carro.
   -- SEM bone (motor é sempre visual): cai na FRENTE, no chão.
   local vc0 = GetEntityCoords(veh)
+  local f0 = GetEntityForwardVector(veh)
+  -- v2.4.25: TESTE DE TRASEIRO POR SINAL (não mais por dimensão do modelo):
+  -- bone do motor claramente ATRÁS do centro (proj < -0.5m) = motor traseiro.
+  -- A dimensão do modelo quebrada (addon com bound inflado) mandava o ponto
+  -- de queda 20m+ pra frente (prova do dono: d=23.8 com ele ENCOSTADO no
+  -- carro e acess=hood num motor TRASEIRO visível).
   local rear = false
   do
     local p = enginePos(veh)
     if p then
-      local f0 = GetEntityForwardVector(veh)
-      local mdOk0, _, mx0 = pcall(GetModelDimensions, GetEntityModel(veh))
-      local halfL0 = 2.0
-      if mdOk0 and mx0 then halfL0 = math.abs(tonumber(mx0.y) or 2.0) end
-      rear = ((p.x - vc0.x) * f0.x + (p.y - vc0.y) * f0.y) < -(halfL0 * 0.2)
+      local proj = (p.x - vc0.x) * f0.x + (p.y - vc0.y) * f0.y
+      rear = proj < -0.5
     end
   end
-  local okD, mn, mx = pcall(GetModelDimensions, GetEntityModel(veh))
-  local yOff
-  if rear then
-    yOff = (tonumber(mn and mn.y) or -2.0) - 0.7  -- ATRÁS do porta-mala
-  else
-    yOff = (tonumber(mx and mx.y) or 2.0) + 0.7   -- NA FRENTE do capô
+  -- v2.4.25: MEIO-COMPRIMENTO pelos BONES DE RODA (nunca quebram) —
+  -- a maior projeção |Y| das rodas + 0.35 = bico do carro. Clamp 1.6..3.6.
+  local halfL = 2.2
+  do
+    local maxProj = 0.0
+    for _, wbn in ipairs({ 'wheel_lf', 'wheel_rf', 'wheel_lr', 'wheel_rr', 'wheel_lm', 'wheel_rm', 'wheeloff_lf', 'wheeloff_rf', 'wheeloff_lr', 'wheeloff_rr' }) do
+      local wbi = GetEntityBoneIndexByName(veh, wbn)
+      if wbi ~= -1 then
+        local wp = GetWorldPositionOfEntityBone(veh, wbi)
+        if wp then
+          local ap = math.abs((wp.x - vc0.x) * f0.x + (wp.y - vc0.y) * f0.y)
+          if ap > maxProj then maxProj = ap end
+        end
+      end
+    end
+    if maxProj > 0.5 then halfL = math.min(3.6, math.max(1.6, maxProj + 0.35)) end
   end
+  local yOff = rear and -(halfL + 0.6) or (halfL + 0.6)
   local off = GetOffsetFromEntityInWorldCoords(veh, 0.0, yOff, 0.0)
   local gz = off.z
   local okG, gZ = pcall(GetGroundZFor_3dCoord, off.x, off.y, off.z + 2.0)

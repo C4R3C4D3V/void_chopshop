@@ -500,12 +500,18 @@ CreateThread(function()
                           local ep0 = GetWorldPositionOfEntityBone(vehP, eb0)
                           if ep0 then
                             local fv0 = GetEntityForwardVector(vehP)
-                            local mdOk0, mdMn0, mdMx0 = pcall(GetModelDimensions, GetEntityModel(vehP))
-                            local halfL0 = 2.0
-                            if mdOk0 and mdMx0 then halfL0 = math.abs(tonumber(mdMx0.y) or 2.0) end
-                            engineRear = ((ep0.x - vehicleCoords.x) * fv0.x + (ep0.y - vehicleCoords.y) * fv0.y) < -(halfL0 * 0.2)
+                            -- v2.4.25: SINAL PURO (não mais metade da dimensão do
+                            -- modelo, que quebra em addon com bound inflado):
+                            -- bone do motor ATRÁS do centro (proj < -0.5m) = traseiro
+                            local proj0 = (ep0.x - vehicleCoords.x) * fv0.x + (ep0.y - vehicleCoords.y) * fv0.y
+                            engineRear = proj0 < -0.5
+                            print(('^3[VCS][MOTOR-BONE] %s · bones=%d bone1=%s proj=%.2f -> %s^7'):format(
+                              tostring(vn or '?'), #engineBones, tostring(engineBones[1]), proj0, engineRear and 'TRASEIRO (trunk)' or 'FRENTE (hood)'))
                           end
                         end
+                      else
+                        -- v2.4.25: SEM bone de motor — nunca silencioso (regra 16)
+                        print('^3[VCS][MOTOR-BONE] NENHUM bone de motor achado neste modelo -> acesso FRENTE (hood)^7')
                       end
                       local hasEngineBone = GetEntityBoneIndexByName(vehP, 'engine') ~= -1
                       local wheelBones = {
