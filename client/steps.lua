@@ -1517,6 +1517,15 @@ local function currentTorchOffset()
     or {}
 end
 
+-- v2.4.42: pose do maçarico DURANTE o CORTE (WORLD_HUMAN_WELDING) — fica na
+-- mão DIREITA, mas posicionado como se estivesse NAS DUAS MÃOS, bico pra
+-- frente (pedido do dono). Afinador ao vivo: /tochalive corte
+local function currentTorchCutOffset()
+  return (SCfg and SCfg.torchCutOffset) or {}
+end
+local cutPoseOn = false     -- true SÓ durante a animação de solda
+local torchCutFlag = false  -- última flag aplicada ao prop na mão
+
 -- v2.4.18: FAÍSCAS do maçarico (pedido do dono) — PTFX de solda na PONTA
 -- do prop enquanto o corte está rodando. Tip em espaço do PROP (tanque
 -- vertical, bico no topo ≈ z +0.28).
@@ -1530,6 +1539,12 @@ local function updateHeld(toolHeld)
   end
   local wantWrench = toolHeld == 'wrench'
   local wantTorch = toolHeld == 'torch'
+  -- v2.4.42: a flag do corte mudou → re-anexa o maçarico com a pose nova
+  if wantTorch and cutPoseOn ~= torchCutFlag then
+    torchCutFlag = cutPoseOn
+    if heldTorch and DoesEntityExist(heldTorch) then DeleteEntity(heldTorch) end
+    heldTorch = nil
+  end
   if wantWrench and not heldWrench then
     clearHeld()
     -- MESMO MODELO da ARMA wrench (w_me_wrench): tamanho idêntico ao da roda de armas
@@ -1537,11 +1552,15 @@ local function updateHeld(toolHeld)
   elseif wantTorch and not heldTorch then
     clearHeld()
     do
-      local toff = currentTorchOffset()
+      local toff = cutPoseOn and currentTorchCutOffset() or currentTorchOffset()
       -- osso 28422 (PH_R_Hand): ponto FIXO da palma — o 57005 entorta com os dedos
       heldTorch = attachProp((SCfg and SCfg.torchModel) or 'prop_tool_blowtorch', 28422,
-        toff.x or 0.04, toff.y or 0.011, toff.z or -0.02,
-        toff.rx or -90.0, toff.ry or 0.0, toff.rz or 90.0)
+        toff.x or (cutPoseOn and -0.04 or 0.04),
+        toff.y or (cutPoseOn and 0.12 or 0.011),
+        toff.z or (cutPoseOn and 0.02 or -0.02),
+        toff.rx or (cutPoseOn and 0.0 or -90.0),
+        toff.ry or 0.0,
+        toff.rz or (cutPoseOn and 0.0 or 90.0))
     end
   elseif not wantWrench and heldWrench then
     if DoesEntityExist(heldWrench) then DeleteEntity(heldWrench) end
@@ -3056,6 +3075,7 @@ cutCleanup = function(releaseReservation)
   animNetId = nil
   cutGame = nil
   cutOpened = false
+  cutPoseOn = false -- v2.4.42: maçarico volta pra pose de SEGURAR
   local ped = PlayerPedId()
   ClearPedTasks(ped)
   FreezeEntityPosition(ped, false)
@@ -3093,6 +3113,7 @@ local function cutBegin(netId, veh, def, pos)
   local dcfg = (type(cq) == 'table' and (cq[def.key] or cq.trunk)) or { len = 6.0, tol = 0.14 }
   -- TODAS as peças (portas/mala/capô): agachado com a solda — animação de MAÇARICO
   torchHide()
+  cutPoseOn = true -- v2.4.42: maçarico entra na pose DE CORTE (nas duas mãos)
   TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_WELDING', 0, true)
   -- os OUTROS players veem a anim agachado de solda (cenário não é sincronizado)
   animNetId = netId
@@ -3664,6 +3685,7 @@ RegisterCommand('testarcorte', function()
   TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_WELDING', 0, true)
   SetNuiFocus(true, true)
   torchHide()
+  cutPoseOn = true -- v2.4.42: pose de CORTE também no /testarcorte
   SendNUIMessage({ action = 'chopCutGame', len = 6.0, tol = 0.14, tentativas = 3, minQ = 40 })
   TriggerEvent('chop:client:notify', '~y~[TESTE] painel de corte aberto — ESC aborta')
   -- v2.4.18: faíscas também no teste do corte
@@ -3684,6 +3706,16 @@ end)
 -- (imprime a linha pronta pra colar em config.lua → tools.torch.offset)
 -- ===============================================================
 local tochaCfg = nil
+local tochaMode = 'segurar' -- 'segurar' (pose na mão) · 'corte' (pose do corte)
+-- throttle de broadcast de pose (~1,2s) para não floodar o servidor
+local cfgSaveT = 0
+local function cfgToolSaveTorch(tbl)
+  local now = GetGameTimer()
+  if now < cfgSaveT then return end
+  cfgSaveT = now + 1200
+  TriggerServerEvent('chop:server:cfgTool', tochaMode == 'corte' and 'torchCutOffset' or 'torchOffset',
+    { x = tbl[1], y = tbl[2], z = tbl[3], rx = tbl[4], ry = tbl[5], rz = tbl[6] })
+end
 local function tochaApply(a)
   tochaCfg = a
   if heldTorch and DoesEntityExist(heldTorch) then DeleteEntity(heldTorch); heldTorch = nil end
@@ -3739,28 +3771,32 @@ end)
 -- ===============================================================
 local tochaLive = false
 local tochaAxis = 3 -- 1=x 2=y 3=z (posição) · 4=rx 5=ry 6=rz (rotação)
--- throttle de broadcast de pose (~1,2s) para não floodar o servidor
-local cfgSaveT = 0
-local function cfgToolSaveTorch(tbl)
-  local now = GetGameTimer()
-  if now < cfgSaveT then return end
-  cfgSaveT = now + 1200
-  TriggerServerEvent('chop:server:cfgTool', 'torchOffset',
-    { x = tbl[1], y = tbl[2], z = tbl[3], rx = tbl[4], ry = tbl[5], rz = tbl[6] })
-end
 
-RegisterCommand('tochalive', function()
+RegisterCommand('tochalive', function(_, args)
+  -- v2.4.42: /tochalive (pose de SEGURAR) · /tochalive corte (pose do CORTE)
+  local modo = (args[1] and string.lower(args[1]) == 'corte') and 'corte' or 'segurar'
   tochaLive = not tochaLive
   if tochaLive then
+    if tochaMode ~= modo then
+      tochaMode = modo
+      tochaCfg = nil
+    elseif not tochaMode then
+      tochaMode = modo
+    end
     if not tochaCfg then
-      local toff = (VCS.Defaults and VCS.Defaults.tools and VCS.Defaults.tools.torch and VCS.Defaults.tools.torch.offset) or {}
-      tochaCfg = { toff.x or 0.10, toff.y or 0.02, toff.z or -0.10, toff.rx or 0.0, toff.ry or 0.0, toff.rz or 0.0 }
+      if tochaMode == 'corte' then
+        local toff = currentTorchCutOffset()
+        tochaCfg = { toff.x or -0.04, toff.y or 0.12, toff.z or 0.02, toff.rx or 0.0, toff.ry or 0.0, toff.rz or 0.0 }
+      else
+        local toff = (VCS.Defaults and VCS.Defaults.tools and VCS.Defaults.tools.torch and VCS.Defaults.tools.torch.offset) or {}
+        tochaCfg = { toff.x or 0.10, toff.y or 0.02, toff.z or -0.10, toff.rx or 0.0, toff.ry or 0.0, toff.rz or 0.0 }
+      end
     end
     tochaApply(tochaCfg)
-    TriggerEvent('chop:client:notify', '~y~Modo GIRAR: ~w~roda do mouse gira · ~y~Q~w~ troca eixo · ~y~F~w~ encerra')
+    TriggerEvent('chop:client:notify', ('~y~Modo GIRAR (%s): ~w~roda do mouse gira · ~y~Q~w~ troca eixo · ~y~F~w~ encerra'):format(tochaMode))
   else
-    print(('config.lua ? torch.offset = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f }')
-      :format(tochaCfg[1], tochaCfg[2], tochaCfg[3], tochaCfg[4], tochaCfg[5], tochaCfg[6]))
+    print(('config.lua ? torch.%s = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f }')
+      :format(tochaMode == 'corte' and 'cutOffset' or 'offset', tochaCfg[1], tochaCfg[2], tochaCfg[3], tochaCfg[4], tochaCfg[5], tochaCfg[6]))
     TriggerEvent('chop:client:notify', '~g~Giro salvo no console (F8) — cole no config.lua')
   end
 end)
@@ -3796,9 +3832,9 @@ CreateThread(function()
       end
       if IsControlJustPressed(0, 23) then -- F (Enter)
         tochaLive = false
-        print(('config.lua ? torch.offset = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f }')
-          :format(tochaCfg[1], tochaCfg[2], tochaCfg[3], tochaCfg[4], tochaCfg[5], tochaCfg[6]))
-        TriggerServerEvent('chop:server:cfgTool', 'torchOffset',
+        print(('config.lua ? torch.%s = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f }')
+          :format(tochaMode == 'corte' and 'cutOffset' or 'offset', tochaCfg[1], tochaCfg[2], tochaCfg[3], tochaCfg[4], tochaCfg[5], tochaCfg[6]))
+        TriggerServerEvent('chop:server:cfgTool', tochaMode == 'corte' and 'torchCutOffset' or 'torchOffset',
           { x = tochaCfg[1], y = tochaCfg[2], z = tochaCfg[3], rx = tochaCfg[4], ry = tochaCfg[5], rz = tochaCfg[6] })
         -- confirmação real vem do servidor após gravar no data.json
       end

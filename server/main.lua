@@ -1907,6 +1907,13 @@ RegisterNetEvent('chop:server:cfgTool', function(what, payload)
     Cfg.tools.torch.offset = { x = num(payload.x, 0.06), y = num(payload.y, -0.23), z = num(payload.z, -0.18),
       rx = num(payload.rx, -62), ry = num(payload.ry, 28), rz = num(payload.rz, 372) }
     notify(src, '~g~Pose do MAÇARICO salva!')
+  elseif what == 'torchCutOffset' and type(payload) == 'table' then
+    -- v2.4.42: pose do maçarico DURANTE o corte (nas duas mãos, bico pra frente)
+    Cfg.tools = type(Cfg.tools) == 'table' and Cfg.tools or {}
+    Cfg.tools.torch = type(Cfg.tools.torch) == 'table' and Cfg.tools.torch or {}
+    Cfg.tools.torch.cutOffset = { x = num(payload.x, -0.04), y = num(payload.y, 0.12), z = num(payload.z, 0.02),
+      rx = num(payload.rx, 0), ry = num(payload.ry, 0), rz = num(payload.rz, 0) }
+    notify(src, '~g~Pose do MAÇARICO NO CORTE salva!')
   elseif what == 'partsPose' and type(payload) == 'table' and payload.key then
     Cfg.partsPose = type(Cfg.partsPose) == 'table' and Cfg.partsPose or {}
     local poseOne = {
@@ -1937,7 +1944,8 @@ RegisterNetEvent('chop:server:cfgTool', function(what, payload)
   -- Poses são GLOBAIS: envia para todos os players online (sem isso, quem ajusta
   -- fora de sessão continua lendo a pose antiga ao reabrir o afinador).
   local toolsCfg = { partsPose = Cfg.partsPose, engineHandPose = Cfg.engineHandPose,
-    torchOffset = (Cfg.tools and Cfg.tools.torch and Cfg.tools.torch.offset) or nil }
+    torchOffset = (Cfg.tools and Cfg.tools.torch and Cfg.tools.torch.offset) or nil,
+    torchCutOffset = (Cfg.tools and Cfg.tools.torch and Cfg.tools.torch.cutOffset) or nil }
   for _, playerId in ipairs(GetPlayers()) do
     local pid = tonumber(playerId)
     if pid then TriggerClientEvent('chop:client:stepCfg', pid, { toolsCfg = toolsCfg }) end

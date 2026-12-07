@@ -457,6 +457,7 @@ RegisterNetEvent('chop:server:stepStart', function(netId, wc, dc)
       distCavalete = (cfg.economy and cfg.economy.distCavalete) or 3.5,
       corte = (cfg.economy and cfg.economy.corte) or { tentativas = 3, minQualidade = 40, limpa = 90, irregular = 60 },
       torchOffset = (tools.torch and tools.torch.offset) or nil,
+      torchCutOffset = (tools.torch and tools.torch.cutOffset) or nil,
     }
     for m in pairs(members[netId]) do
       TriggerClientEvent('chop:client:stepCfg', m, stepCfgPayload)
