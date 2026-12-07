@@ -19,25 +19,12 @@ VCS_MOTORES_TRASEIROS = {
 }
 
 -- Decide se o motor VISUAL deste veículo é TRASEIRO.
--- 1) Lista do dono acima (nome de spawn/display) — fonte primária.
--- 2) Reforço: bone 'engine' claramente ATRÁS do centro (proj < -0.5m),
---    só quando o modelo TEM o bone (a maioria não tem).
--- 3) Padrão: FRENTE (capô).
+-- DONO: TODOS os carros NÃO têm bone no motor — a decisão é SÓ pela
+-- lista acima (nome do modelo). Fora da lista = FRENTE (capô).
 function VCS_ENGINE_IS_REAR(veh)
   if not veh or veh == 0 or not DoesEntityExist(veh) then return false end
   local okD, dn = pcall(GetDisplayNameFromVehicleModel, GetEntityModel(veh))
   dn = okD and string.lower(tostring(dn or '')) or ''
   if VCS_MOTORES_TRASEIROS[dn] ~= nil then return VCS_MOTORES_TRASEIROS[dn] == true end
-  local okB, bi = pcall(GetEntityBoneIndexByName, veh, 'engine')
-  if okB and bi and bi ~= -1 then
-    local okP, p = pcall(GetWorldPositionOfEntityBone, veh, bi)
-    if okP and p then
-      local f = GetEntityForwardVector(veh)
-      local vc = GetEntityCoords(veh)
-      local proj = (p.x - vc.x) * f.x + (p.y - vc.y) * f.y
-      if proj < -0.5 then return true end
-      if proj > 0.5 then return false end
-    end
-  end
   return false
 end

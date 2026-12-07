@@ -507,14 +507,14 @@ CreateThread(function()
                           end
                         end
                       end
-                      -- v2.4.26 (decisão do dono: motor é 100% VISUAL, sem bone):
-                      -- a decisão vem da LISTA DE MOTORES TRASEIROS (config_motores.lua,
-                      -- editável pelo dono) — o bone só reforça quando existe.
+                      -- v2.4.26/27 (decisão do dono: TODOS os motores são 100%
+                      -- VISUAIS, sem bone): a decisão vem SÓ da LISTA DE
+                      -- MOTORES TRASEIROS (config_motores.lua, editável pelo dono).
                       if VCS_ENGINE_IS_REAR then engineRear = VCS_ENGINE_IS_REAR(vehP) end
-                      print(('^3[VCS][MOTOR-BONE] %s · bones=%d -> %s (lista/bone)%s^7'):format(
-                        tostring(vn or '?'), #engineBones,
+                      print(('^3[VCS][MOTOR] %s -> %s (lista visual, sem bone)%s^7'):format(
+                        tostring(vn or '?'),
                         engineRear and 'TRASEIRO (trunk)' or 'FRENTE (hood)',
-                        #engineBones == 0 and ' · modelo SEM bone de motor (motor visual)' or ''))
+                        engineRear and '' or ' — se este modelo tem motor ATRÁS, me diz o nome q eu adiciono na lista'))
                       local hasEngineBone = GetEntityBoneIndexByName(vehP, 'engine') ~= -1
                       local wheelBones = {
                         { 'wheel_lf', 'lf' }, { 'wheel_rf', 'rf' },
