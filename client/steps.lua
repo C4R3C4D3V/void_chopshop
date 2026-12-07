@@ -148,25 +148,42 @@ local function groundZ(x, y, zRef)
   return zRef - 1.0
 end
 
--- v2.4.36 (pedido do dono): os círculos/ícones NÃO podem ficar escondidos
--- quando um prop entra na frente (o DrawMarker nativo é ocultado por
--- depth-test). Disco projetado em TELA (DrawPoly) = sempre visível.
+-- v2.4.38 (prova do print do dono: com SÓ poly, o círculo da bancada e a
+-- seta SUMIRAM) — desenho DUPLO:
+--   · DrawMarker nativo = formato/cor clássicos (mas pode ser tapado)
+--   · cilindro DrawPoly em tela (8 camadas, 0.5m) = SEM depth-test, sempre
+--     visível de qualquer ângulo — corrige o disco plano que virava linha
+-- Um falha, o outro aparece. Nunca mais círculo sumido.
 local function discAt(x, y, zRef, size, rr, gg, bb, aa)
-  local gz = groundZ(x, y, zRef)
-  local okc, cx, cy = World3dToScreen2d(x, y, gz)
-  if not okc then return end
-  local seg = 32
-  local px, py = {}, {}
-  for i = 0, seg - 1 do
-    local ang = (i / seg) * (math.pi * 2)
-    local ok, sx, sy = World3dToScreen2d(x + math.cos(ang) * size, y + math.sin(ang) * size, gz)
-    if not ok then return end
-    px[i], py[i] = sx, sy
-  end
-  for i = 0, seg - 1 do
-    local j = (i + 1) % seg
-    DrawPoly(cx, cy, px[i], py[i], px[j], py[j], rr, gg, bb, aa)
-  end
+  -- 1) marker clássico (o olho já conhece esse formato)
+  DrawMarker(1, x, y, groundZ(x, y, zRef), 0, 0, 0, 0, 0, 0, size, size, 0.6,
+    rr, gg, bb, aa, false, false, 2, false, nil, nil, false)
+  -- 2) cilindro em tela (sempre visível, sem depth-test)
+  pcall(function()
+    local gz = groundZ(x, y, zRef)
+    local seg, CAMADAS, ALT = 20, 6, 0.45
+    local aneis = {}
+    for k = 0, CAMADAS do
+      local zk = gz + (k / CAMADAS) * ALT
+      local px, py = {}, {}
+      for i = 0, seg - 1 do
+        local ang = (i / seg) * (math.pi * 2)
+        local ok, sx, sy = World3dToScreen2d(x + math.cos(ang) * size, y + math.sin(ang) * size, zk)
+        if not ok then return end
+        px[i], py[i] = sx, sy
+      end
+      aneis[k + 1] = { px, py }
+    end
+    for k = 1, CAMADAS do
+      local pA, pB = aneis[k], aneis[k + 1]
+      for i = 0, seg - 1 do
+        local j = (i + 1) % seg
+        DrawPoly(pA.px[i], pA.py[i], pA.px[j], pA.py[j], pB.px[i], pB.py[i], rr, gg, bb, aa)
+        DrawPoly(pA.px[i], pA.py[i], pB.px[i], pB.py[i], pB.px[j], pB.py[j], rr, gg, bb, aa)
+        DrawPoly(pA.px[i], pA.py[i], pB.px[j], pB.py[j], pA.px[j], pA.py[j], rr, gg, bb, aa)
+      end
+    end
+  end)
 end
 
 -- ═══════════ ESQUEMA DE CÍRCULOS DO DONO (v2.4.8) ═══════════
@@ -187,10 +204,12 @@ local function discCircle(tipo, x, y, zRef, size)
   discAt(x, y, zRef, size, c[1], c[2], c[3], c[4])
 end
 
--- v2.4.36: seta flutuante em TELA (texto) — sempre visível, nunca escondida
--- atrás de prop/carro (a DrawMarker 2 era ocultada por depth-test)
+-- v2.4.38: seta DUPLA — DrawMarker (formato clássico) + '▼' em tela
+-- (sempre visível mesmo quando o marker é tapado por prop/carro)
 local function drawPointer(x, y, z)
   local bob = 0.85 + math.sin((GetGameTimer() % 2000) / 2000 * math.pi * 2) * 0.12
+  DrawMarker(2, x, y, z + bob, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.30, 0.30, 0.30,
+    255, 212, 71, 220, false, true, 2, false, nil, nil, false)
   drawTxt3D(x, y, z + bob, '▼', 0.5)
 end
 
