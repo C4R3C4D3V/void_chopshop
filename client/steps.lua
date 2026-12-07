@@ -2365,6 +2365,25 @@ RegisterNetEvent('chop:client:engineOut', function(d)
     local drop = vector3(p.x + fwdX * 1.8, p.y + fwdY * 1.8, vcE.z)
     local okG, gz = pcall(GetGroundZFor_3dCoord, drop.x, drop.y, drop.z + 1.0, false)
     if okG and type(gz) == 'number' then drop = vector3(drop.x, drop.y, gz + 0.05) end
+    -- v2.4.31: GUARDA DE CHÃO — em garagem/interior mapeado a sonda devolve
+    -- o chão do MUNDO embaixo do prédio (prova do dono: prop nasceu em
+    -- z=1.11 com o piso da oficina ~23). Referência real = osso da roda
+    -- mais baixo - raio (0.35m). Se a sonda divergir > 3m do carro, corrige.
+    do
+      local minWZ = nil
+      for _, wbn in ipairs({ 'wheel_lf', 'wheel_rf', 'wheel_lr', 'wheel_rr', 'wheel_lm', 'wheel_rm' }) do
+        local wbi = GetEntityBoneIndexByName(veh, wbn)
+        if wbi ~= -1 then
+          local wp = GetWorldPositionOfEntityBone(veh, wbi)
+          if wp and (not minWZ or wp.z < minWZ) then minWZ = wp.z end
+        end
+      end
+      local groundRef = minWZ and (minWZ - 0.35) or (vcE.z - 1.0)
+      if math.abs(drop.z - vcE.z) > 3.0 then
+        drop = vector3(drop.x, drop.y, groundRef + 0.05)
+        print(('^3[VCS][motor] chão da sonda rejeitado (%.2f) — usando altura das rodas (%.2f)^7'):format(gz or -1, groundRef))
+      end
+    end
     p = drop
     engineGroundPos[netId] = p
     local model = (SCfg and SCfg.engineModel)
@@ -2388,6 +2407,14 @@ RegisterNetEvent('chop:client:engineOut', function(d)
       if obj and obj ~= 0 then
         SetEntityHeading(obj, GetEntityHeading(veh))
         PlaceObjectOnGroundProperly(obj)
+        -- v2.4.31: o PlaceObjectOnGroundProperly usa a MESMA sonda quebrada —
+        -- se afundou > 1m do z que demos, devolve pro z certo (chão real)
+        do
+          local nowP = GetEntityCoords(obj)
+          if math.abs(nowP.z - p.z) > 1.0 then
+            SetEntityCoords(obj, p.x, p.y, p.z, false, false, false, false)
+          end
+        end
         FreezeEntityPosition(obj, true)
         pcall(SetEntityCollision, obj, false, false)
         enginePropObj[netId] = obj

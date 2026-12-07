@@ -1343,7 +1343,12 @@ RegisterNetEvent('chop:server:stepAct', function(netId, act, idx, quality, ttime
     local s2 = steps[netId]
     if not s2 or not s2.enginePending then return end
     s2.enginePending = nil
-    if ok == true then
+    -- v2.4.31 (RAIZ: 'ok' era variável GLOBAL nil — o confirm NUNCA era
+    -- aceito, engineOut nunca virava true e o [E] SOLTAR O MOTOR ficava
+    -- lá pra sempre após o minigame; prova do dono: 8 parafusos saídos e
+    -- nada). O cliente manda o ok na 4ª posição (quality).
+    local okC = (quality == true) or (idx == true)
+    if okC then
       s2.engineOut = true
       if VCS.logEvent then VCS.logEvent(src, 'SOLTOU o MOTOR do ' .. tostring(s2.model or netId)) end
       notify(src, '~y~Motor no chão. Qualquer participante com as mãos livres pode pegar com [E] e levar ao ARMAZENAMENTO.')
