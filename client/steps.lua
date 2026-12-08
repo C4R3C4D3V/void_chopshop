@@ -3899,7 +3899,8 @@ local function startPartTuner(key, label)
   local vals
   if key == 'engineHand' then
     local eh = (SCfg and SCfg.engineHandPose) or {}
-    vals = { eh.x or 0.10, eh.y or 0.15, eh.z or 0.30, eh.rx or -135, eh.ry or 290, eh.rz or 0, eh.sc or 0.8 }
+    -- v2.4.49: escala 1.0 SEMPRE (b3095 não renderiza prop atachado com scale<1)
+    vals = { eh.x or 0.10, eh.y or 0.15, eh.z or 0.30, eh.rx or -135, eh.ry or 290, eh.rz or 0, eh.sc or 1.0 }
   else
     local poses = (SCfg and SCfg.partsPose) or (VCS.Defaults and VCS.Defaults.partsPose) or {}
     local poseKey = (key == 'd0' or key == 'd1' or key == 'd2' or key == 'd3') and 'porta' or key
@@ -3910,9 +3911,17 @@ local function startPartTuner(key, label)
   pPartLast = vals
   local model = PART_PROPS[key] or 'prop_tool_box_04'
   if key == 'engineHand' then
-    partCarryObj = attachEngineCarryProp(ped, {
-      x = vals[1], y = vals[2], z = vals[3], rx = vals[4], ry = vals[5], rz = vals[6], sc = vals[7],
-    })
+    -- v2.4.49: já está carregando o motor DE VERDADE? o /motorpos ajusta ELE
+    -- mesmo — não cria prop de preview em cima
+    local realCarried = false
+    for _, obj in pairs(engineHandObj) do
+      if obj and DoesEntityExist(obj) then realCarried = true; break end
+    end
+    if not realCarried then
+      partCarryObj = attachEngineCarryProp(ped, {
+        x = vals[1], y = vals[2], z = vals[3], rx = vals[4], ry = vals[5], rz = vals[6], sc = vals[7],
+      })
+    end
   else
     partCarryObj = attachProp(model, 60309,
       vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7])
@@ -4003,12 +4012,19 @@ CreateThread(function()
   local names = { [1] = 'x (lado)', [2] = 'y (frente)', [3] = 'z (altura)',
     [4] = 'rx', [5] = 'ry', [6] = 'rz', [7] = 'escala' }
   while true do
-    if pPartLive and partCarryObj and DoesEntityExist(partCarryObj) and partPoseKey then
+    -- v2.4.49: alvo do afinador — /motorpos no motor carregado DE VERDADE
+    local alvo = partCarryObj
+    if partPoseKey == 'engineHand' then
+      for _, obj in pairs(engineHandObj) do
+        if obj and DoesEntityExist(obj) then alvo = obj; break end
+      end
+    end
+    if pPartLive and alvo and DoesEntityExist(alvo) and partPoseKey then
       if not pPartVal then
         if partPoseKey == 'engineHand' then
           local pose = (SCfg and SCfg.engineHandPose) or {}
           pPartVal = { pose.x or 0.10, pose.y or 0.15, pose.z or 0.30,
-            pose.rx or -135.0, pose.ry or 290.0, pose.rz or 0.0, pose.sc or 0.8 }
+            pose.rx or -135.0, pose.ry or 290.0, pose.rz or 0.0, pose.sc or 1.0 }
         else
           local poses = (SCfg and SCfg.partsPose) or (VCS.Defaults and VCS.Defaults.partsPose) or {}
           local poseKey = (partPoseKey == 'd0' or partPoseKey == 'd1' or partPoseKey == 'd2' or partPoseKey == 'd3') and 'porta' or partPoseKey
@@ -4018,9 +4034,10 @@ CreateThread(function()
         end
       end
       -- preview do afinador se soltou? reprende no player
-      if not IsEntityAttachedToEntity(partCarryObj, PlayerPedId()) then
-        attachExisting(partCarryObj, 60309,
-          pPartVal[1], pPartVal[2], pPartVal[3], pPartVal[4], pPartVal[5], pPartVal[6], pPartVal[7])
+      if not IsEntityAttachedToEntity(alvo, PlayerPedId()) then
+        attachExisting(alvo, 60309,
+          pPartVal[1], pPartVal[2], pPartVal[3], pPartVal[4], pPartVal[5], pPartVal[6],
+          partPoseKey == 'engineHand' and nil or pPartVal[7])
       end
       SetTextFont(4)
       SetTextScale(0.42, 0.42)
@@ -4050,11 +4067,15 @@ CreateThread(function()
       end
       if changed then
         pPartLast = { table.unpack(pPartVal) }
-        DeleteEntity(partCarryObj)
-        if partPoseKey == 'engineHand' then
+        if partPoseKey == 'engineHand' and alvo ~= partCarryObj then
+          -- motor DE VERDADE em jogo: SÓ re-attach, nunca apagar o motor
+          attachExisting(alvo, 60309,
+            pPartVal[1], pPartVal[2], pPartVal[3], pPartVal[4], pPartVal[5], pPartVal[6], nil)
+        elseif partPoseKey == 'engineHand' then
+          DeleteEntity(partCarryObj)
           partCarryObj = attachEngineCarryProp(PlayerPedId(), {
             x = pPartVal[1], y = pPartVal[2], z = pPartVal[3],
-            rx = pPartVal[4], ry = pPartVal[5], rz = pPartVal[6], sc = pPartVal[7],
+            rx = pPartVal[4], ry = pPartVal[5], rz = pPartVal[6], sc = 1.0,
           })
         else
           local model = PART_PROPS[partPoseKey] or 'prop_tool_box_04'
@@ -4074,7 +4095,7 @@ CreateThread(function()
       if vals then
         if partPoseKey == 'engineHand' then
           partCarryObj = attachEngineCarryProp(PlayerPedId(), {
-            x = vals[1], y = vals[2], z = vals[3], rx = vals[4], ry = vals[5], rz = vals[6], sc = vals[7],
+            x = vals[1], y = vals[2], z = vals[3], rx = vals[4], ry = vals[5], rz = vals[6], sc = 1.0,
           })
         else
           local model = PART_PROPS[partPoseKey] or 'prop_tool_box_04'
