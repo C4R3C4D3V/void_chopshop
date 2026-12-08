@@ -519,7 +519,7 @@
 
     c.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => {
       const act = b.dataset.do;
-      const btnEl = b; -- v2.4.47: o botão clicado (pra achar o input vizinho)
+      const btnEl = b; // v2.4.47: o botão clicado (pra achar o input vizinho)
       try {
         if (act === 'reload') { post('chopRefresh'); return; }
 
@@ -646,10 +646,10 @@
         }
         if (act === 'saveDefault') { save('vehicles', { default: num($('#cat-default').value, D.vehicles.default), values: D.vehicles.values }); return; }
         if (act === 'searchModels') {
-          -- v2.4.47: HAVIA 2 inputs com o MESMO id (um em cada aba) — o JS
-          -- lia só o PRIMEIRO (vazio) e acusava '2 letras' mesmo com texto
-          -- digitado (prova do dono: 'nissan' recusado). Agora lê o input
-          -- VIZINHO ao botão clicado.
+          // v2.4.47: HAVIA 2 inputs com o MESMO id (um em cada aba) — o JS
+          // lia só o PRIMEIRO (vazio) e acusava '2 letras' mesmo com texto
+          // digitado (prova do dono: 'nissan' recusado). Agora lê o input
+          // VIZINHO ao botão clicado.
           const wrapSearch = btnEl.closest('.chop-search');
           const inp = (wrapSearch && wrapSearch.querySelector('input')) || $('#cat-search');
           const q = ((inp && inp.value) || '').trim().toLowerCase();
