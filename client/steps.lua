@@ -2694,9 +2694,11 @@ CreateThread(function()
       for _, obj in pairs(engineHandObj) do
         if obj and DoesEntityExist(obj) and not IsEntityAttachedToEntity(obj, ped) then
           local eh = (SCfg and SCfg.engineHandPose) or {}
+          -- v2.4.52: SEM escala aqui — resquício 'sc or 0.8' deste watchdog
+          -- re-invisibilizava o motor no b3095 (scale<1 não renderiza)
           attachExisting(obj, 60309,
             eh.x or 0.10, eh.y or 0.15, eh.z or 0.30,
-            eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, tonumber(eh.sc) or 0.8)
+            eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, nil)
         end
       end
       Wait(0)

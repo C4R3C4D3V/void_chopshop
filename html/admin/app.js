@@ -379,8 +379,8 @@
             <div style="display:flex;gap:6px"><input id="cat-default" type="number" step="100" value="${D.vehicles.default}" style="width:140px;background:#0e0917;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:6px 8px;text-align:right"><button class="chop-btn purple small" data-do="saveDefault">APLICAR</button></div></div>
         </div>
         <div class="chop-field" style="margin-top:10px"><label>Buscar modelos do servidor (ADDONS incluídos) — por spawn name</label>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <input id="cat-search" placeholder="buscar… ex: infer, adder, 190z" style="flex:1;min-width:200px;background:#0e0917;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:6px 8px;font-size:12px;font-family:Consolas,monospace">
+          <div class="chop-search" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <input id="cat-search2" placeholder="buscar… ex: infer, adder, 190z" style="flex:1;min-width:200px;background:#0e0917;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:6px 8px;font-size:12px;font-family:Consolas,monospace">
             <button class="chop-btn purple small" data-do="searchModels">BUSCAR MODELOS</button>
           </div>
           <div id="cat-search-out" style="margin-top:8px"></div>
@@ -651,7 +651,7 @@
           // digitado (prova do dono: 'nissan' recusado). Agora lê o input
           // VIZINHO ao botão clicado.
           const wrapSearch = btnEl.closest('.chop-search');
-          const inp = (wrapSearch && wrapSearch.querySelector('input')) || $('#cat-search');
+          const inp = (wrapSearch && wrapSearch.querySelector('input')) || $('#cat-search2');
           const q = ((inp && inp.value) || '').trim().toLowerCase();
           if (q.length < 2) { toast(false, 'Digite pelo menos 2 letras para buscar.'); return; }
           const out = $('#cat-search-out');
