@@ -3981,14 +3981,25 @@ end)
 RegisterCommand('trunkpos', function()
   if pPartLive and partPoseKey == 'trunk' then stopPartTuner() else startPartTuner('trunk', '~y~TRUNKPOS: ~w~scroll troca eixo · setas ajustam · ~y~F~w~ salva') end
 end)
+-- v2.4.51: TECLAS DO DONO no afinador — U (eixo próximo) · J (eixo anterior) ·
+-- H (diminui) · K (aumenta) · F encerra e salva. Letras precisam de comando+mapping.
+local pPartBump, pPartAxisDir = 0, 0
+RegisterCommand('vcs_tuner_up', function() if pPartLive and pPartVal then pPartAxisDir = 1 end end, false)
+RegisterCommand('vcs_tuner_down', function() if pPartLive and pPartVal then pPartAxisDir = -1 end end, false)
+RegisterCommand('vcs_tuner_plus', function() if pPartLive and pPartVal then pPartBump = 1 end end, false)
+RegisterCommand('vcs_tuner_minus', function() if pPartLive and pPartVal then pPartBump = -1 end end, false)
+RegisterKeyMapping('vcs_tuner_up', 'CHOPSHOP afinador: próximo eixo', 'keyboard', 'U')
+RegisterKeyMapping('vcs_tuner_down', 'CHOPSHOP afinador: eixo anterior', 'keyboard', 'J')
+RegisterKeyMapping('vcs_tuner_plus', 'CHOPSHOP afinador: aumenta valor', 'keyboard', 'K')
+RegisterKeyMapping('vcs_tuner_minus', 'CHOPSHOP afinador: diminui valor', 'keyboard', 'H')
 RegisterCommand('capopos', function()
-  if pPartLive and partPoseKey == 'hood' then stopPartTuner() else startPartTuner('hood', '~y~CAPOPOS: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'hood' then stopPartTuner() else startPartTuner('hood', '~y~CAPOPOS: ~w~U/J troca eixo · H/K ajusta · setas ajustam · ~y~F~w~ salva') end
 end)
 RegisterCommand('motorpos', function()
-  if pPartLive and partPoseKey == 'engineHand' then stopPartTuner() else startPartTuner('engineHand', '~y~MOTORPOS: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam o motor nos braços · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'engineHand' then stopPartTuner() else startPartTuner('engineHand', '~y~MOTORPOS: ~w~U/J troca eixo · H/K ajusta o motor nos braços · ~y~F~w~ salva') end
 end)
 RegisterCommand('rodapos', function()
-  if pPartLive and partPoseKey == 'roda' then stopPartTuner() else startPartTuner('roda', '~y~RODAPOS: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'roda' then stopPartTuner() else startPartTuner('roda', '~y~RODAPOS: ~w~U/J troca eixo · H/K ajusta · setas ajustam · ~y~F~w~ salva') end
 end)
 
 RegisterCommand('partepos', function()
@@ -3996,7 +4007,7 @@ RegisterCommand('partepos', function()
   if pPartLive then
     pPartVal = nil
     playCarryAnim(PlayerPedId()) -- ANIM de carry (box_carry) enquanto ajusta
-    TriggerEvent('chop:client:notify', '~y~Modo PEÇA: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam · ~y~F~w~ salva')
+    TriggerEvent('chop:client:notify', '~y~Modo PEÇA: ~w~U/J troca eixo · H/K ajustam · ~y~F~w~ salva')
   else
     if pPartVal and partPoseKey then
       print(('config.lua ? partsPose.%s = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f, sc = %.2f }')
@@ -4044,7 +4055,7 @@ CreateThread(function()
       SetTextColour(255, 255, 255, 220)
       SetTextCentre(true)
       BeginTextCommandDisplayText('STRING')
-      AddTextComponentSubstringPlayerName(('~y~PAGEUP/PAGEDOWN~w~ eixo · ~y~SETAS ↑/↓~w~ ajustam %s (%.3f) · ~y~F~w~ salva'):format(names[pPartAxis], pPartVal[pPartAxis]))
+      AddTextComponentSubstringPlayerName(('~y~U/J~w~ eixo próximo/anterior · ~y~H/K~w~ diminui/aumenta %s (%.3f) · ~y~F~w~ salva'):format(names[pPartAxis], pPartVal[pPartAxis]))
       EndTextCommandDisplayText(0.5, 0.06)
       DisableControlAction(0, 37, true)
       DisableControlAction(0, 99, true)
@@ -4056,11 +4067,20 @@ CreateThread(function()
       DisableControlAction(0, 173, true) -- seta para baixo ajusta o valor
       if IsDisabledControlJustPressed(2, 241) then pPartAxis = (pPartAxis % 7) + 1 end
       if IsDisabledControlJustPressed(2, 242) then pPartAxis = ((pPartAxis + 5) % 7) + 1 end
-      -- v2.4.50: PAGEUP(10)/PAGEDOWN(11) TAMBÉM trocam o eixo (dono achou o scroll chato)
-      if IsControlJustPressed(0, 10) then pPartAxis = (pPartAxis % 7) + 1 end
-      if IsControlJustPressed(0, 11) then pPartAxis = ((pPartAxis + 5) % 7) + 1 end
+
       local changed = false
       local step = pPartAxis <= 3 and 0.01 or (pPartAxis == 7 and 0.05 or 2.0)
+      -- v2.4.51: U/J (eixo) e H/K (valor) chegam por RegisterKeyMapping (letras puras
+      -- não existem como control do GTA) — os comandos setam a âncora abaixo
+      if pPartAxisDir ~= 0 then
+        pPartAxis = pPartAxisDir > 0 and (pPartAxis % 7) + 1 or ((pPartAxis + 5) % 7) + 1
+        pPartAxisDir = 0
+      end
+      if pPartBump ~= 0 then
+        pPartVal[pPartAxis] = pPartVal[pPartAxis] + pPartBump * step
+        pPartBump = 0
+        changed = true
+      end
       if IsDisabledControlJustPressed(0, 172) then
         pPartVal[pPartAxis] = pPartVal[pPartAxis] + step
         changed = true
