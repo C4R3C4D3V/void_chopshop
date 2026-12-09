@@ -3982,13 +3982,13 @@ RegisterCommand('trunkpos', function()
   if pPartLive and partPoseKey == 'trunk' then stopPartTuner() else startPartTuner('trunk', '~y~TRUNKPOS: ~w~scroll troca eixo · setas ajustam · ~y~F~w~ salva') end
 end)
 RegisterCommand('capopos', function()
-  if pPartLive and partPoseKey == 'hood' then stopPartTuner() else startPartTuner('hood', '~y~CAPOPOS: ~w~scroll troca eixo · setas ajustam · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'hood' then stopPartTuner() else startPartTuner('hood', '~y~CAPOPOS: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam · ~y~F~w~ salva') end
 end)
 RegisterCommand('motorpos', function()
-  if pPartLive and partPoseKey == 'engineHand' then stopPartTuner() else startPartTuner('engineHand', '~y~MOTORPOS: ~w~scroll troca eixo · setas ajustam o motor nos braços · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'engineHand' then stopPartTuner() else startPartTuner('engineHand', '~y~MOTORPOS: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam o motor nos braços · ~y~F~w~ salva') end
 end)
 RegisterCommand('rodapos', function()
-  if pPartLive and partPoseKey == 'roda' then stopPartTuner() else startPartTuner('roda', '~y~RODAPOS: ~w~scroll troca eixo · setas ajustam · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'roda' then stopPartTuner() else startPartTuner('roda', '~y~RODAPOS: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam · ~y~F~w~ salva') end
 end)
 
 RegisterCommand('partepos', function()
@@ -3996,7 +3996,7 @@ RegisterCommand('partepos', function()
   if pPartLive then
     pPartVal = nil
     playCarryAnim(PlayerPedId()) -- ANIM de carry (box_carry) enquanto ajusta
-    TriggerEvent('chop:client:notify', '~y~Modo PEÇA: ~w~scroll troca eixo · setas ajustam · ~y~F~w~ salva')
+    TriggerEvent('chop:client:notify', '~y~Modo PEÇA: ~w~PAGEUP/PAGEDOWN troca eixo · setas ajustam · ~y~F~w~ salva')
   else
     if pPartVal and partPoseKey then
       print(('config.lua ? partsPose.%s = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f, sc = %.2f }')
@@ -4044,7 +4044,7 @@ CreateThread(function()
       SetTextColour(255, 255, 255, 220)
       SetTextCentre(true)
       BeginTextCommandDisplayText('STRING')
-      AddTextComponentSubstringPlayerName(('~y~SCROLL ↑/↓~w~ eixo · ~y~SETAS ↑/↓~w~ ajustam %s (%.3f) · ~y~F~w~ salva'):format(names[pPartAxis], pPartVal[pPartAxis]))
+      AddTextComponentSubstringPlayerName(('~y~PAGEUP/PAGEDOWN~w~ eixo · ~y~SETAS ↑/↓~w~ ajustam %s (%.3f) · ~y~F~w~ salva'):format(names[pPartAxis], pPartVal[pPartAxis]))
       EndTextCommandDisplayText(0.5, 0.06)
       DisableControlAction(0, 37, true)
       DisableControlAction(0, 99, true)
@@ -4056,6 +4056,9 @@ CreateThread(function()
       DisableControlAction(0, 173, true) -- seta para baixo ajusta o valor
       if IsDisabledControlJustPressed(2, 241) then pPartAxis = (pPartAxis % 7) + 1 end
       if IsDisabledControlJustPressed(2, 242) then pPartAxis = ((pPartAxis + 5) % 7) + 1 end
+      -- v2.4.50: PAGEUP(10)/PAGEDOWN(11) TAMBÉM trocam o eixo (dono achou o scroll chato)
+      if IsControlJustPressed(0, 10) then pPartAxis = (pPartAxis % 7) + 1 end
+      if IsControlJustPressed(0, 11) then pPartAxis = ((pPartAxis + 5) % 7) + 1 end
       local changed = false
       local step = pPartAxis <= 3 and 0.01 or (pPartAxis == 7 and 0.05 or 2.0)
       if IsDisabledControlJustPressed(0, 172) then
