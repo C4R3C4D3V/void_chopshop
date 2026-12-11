@@ -621,7 +621,12 @@ local function aplicarSwapEixo(veh, mapa)
   if not okM or not model then return mapa end
   local okN, dn = pcall(GetDisplayNameFromVehicleModel, model)
   if not okN or type(dn) ~= 'string' or dn == '' then return mapa end
+  -- v2.4.54: HAULER de fábrica — provado no F8 do dono (apertou a 6/traseira
+  -- e saiu a 4/meio): a ordem nativa é 0,1 dianteiras · 2,3 TRASEIRAS ·
+  -- 4,5 MEIO. /rodaxle pode LIGAR outros modelos ou DESLIGAR este.
+  local AXL = { hauler = true }
   local swap = SCfg and SCfg.wheelAxleSwap and SCfg.wheelAxleSwap[string.lower(dn)]
+  if swap == nil then swap = AXL[string.lower(dn)] end
   if not swap then return mapa end
   local lm, lr = mapa['wheel_lm1'], mapa['wheel_lr']
   local rm, rr = mapa['wheel_rm1'], mapa['wheel_rr']
