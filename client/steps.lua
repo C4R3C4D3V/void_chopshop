@@ -611,6 +611,24 @@ local CANONICAL_WHEEL_BONES = {
 -- (todos os bones vivos = posição certa de cada um) e fica travado pro
 -- resto da sessão. Fallback/hide/visual usam o mapa CONFIÁVEL.
 local wheelMapFrozen = {}
+-- v2.4.53: TROCA EIXO MEIO<->TRASEIRA por modelo (verdade do dono, /rodaxle).
+-- Prova do dono no Hauler: apertava a roda do MEIO e saía a TRASEIRA — o
+-- GTA numera o eixo traseiro ANTES do do meio nesse modelo. As posições
+-- dos [E] ficam INTOCADAS; só o índice da arrancada troca.
+local function aplicarSwapEixo(veh, mapa)
+  if not mapa then return mapa end
+  local okM, model = pcall(GetEntityModel, veh)
+  if not okM or not model then return mapa end
+  local okN, dn = pcall(GetDisplayNameFromVehicleModel, model)
+  if not okN or type(dn) ~= 'string' or dn == '' then return mapa end
+  local swap = SCfg and SCfg.wheelAxleSwap and SCfg.wheelAxleSwap[string.lower(dn)]
+  if not swap then return mapa end
+  local lm, lr = mapa['wheel_lm1'], mapa['wheel_lr']
+  local rm, rr = mapa['wheel_rm1'], mapa['wheel_rr']
+  if lm and lr then mapa['wheel_lm1'], mapa['wheel_lr'] = lr, lm end
+  if rm and rr then mapa['wheel_rm1'], mapa['wheel_rr'] = rr, rm end
+  return mapa
+end
 local function buildBonePhysicsMap(veh)
   if wheelMapFrozen[veh] then return wheelMapFrozen[veh] end
   local okNW, nW = pcall(GetVehicleNumberOfWheels, veh)
@@ -659,7 +677,7 @@ local function buildBonePhysicsMap(veh)
         contador = contador + 1
       end
     end
-    return mapa
+    return aplicarSwapEixo(veh, mapa)
   end
   -- NOVO: bones vivos -> índices vivos, em ordem canônica (roda quebrada
   -- NÃO consome slot — o seu bone renomeou e saiu da lista)
@@ -674,7 +692,7 @@ local function buildBonePhysicsMap(veh)
       end
     end
   end
-  return mapa
+  return aplicarSwapEixo(veh, mapa)
 end
 
 local function nativeWheelIndex(veh, wantIdx, boneName)
@@ -1390,6 +1408,60 @@ RegisterCommand('rodaponto', function(_, args)
   wheelCache[veh] = nil; wheelCacheT[veh] = nil -- recalcula na hora
   TriggerEvent('chop:client:notify', ('~g~RODA %d do ~w~%s~g~ registrada ONDE VOCÊ ESTÁ. Ande para a próxima e repita.'):format(num, dn:lower()))
   print(('^2[VCS] rodaponto %s slot %d = local(%.2f, %.2f, %.2f)^7'):format(dn:lower(), num, lp.x, lp.y, lp.z))
+end, false)
+
+-- v2.4.53: /rodaxle — alterna a troca de EIXO (meio<->traseira) pro modelo do
+-- carro mais próximo; grava no servidor (data.json) e vale pra sempre.
+-- /rodaxle · /rodaxle limpar <modelo>
+local function rodaxleAplicar(modelLower, on)
+  SCfg = SCfg or {}
+  SCfg.wheelAxleSwap = type(SCfg.wheelAxleSwap) == 'table' and SCfg.wheelAxleSwap or {}
+  if on then SCfg.wheelAxleSwap[modelLower] = true else SCfg.wheelAxleSwap[modelLower] = nil end
+  for veh2 in pairs(wheelCache or {}) do wheelCache[veh2] = nil; wheelCacheT[veh2] = nil end
+  for veh2 in pairs(wheelMapFrozen or {}) do wheelMapFrozen[veh2] = nil end
+end
+RegisterCommand('rodaxle', function(_, args)
+  local a1 = args and args[1] and tostring(args[1]):lower() or nil
+  if a1 == 'limpar' then
+    local mdl = args and args[2] and tostring(args[2]):lower() or nil
+    if not mdl then TriggerEvent('chop:client:notify', '~r~Uso: /rodaxle limpar <modelo>'); return end
+    rodaxleAplicar(mdl, false)
+    TriggerServerEvent('chop:server:cfgTool', 'wheelAxleSwap', { model = mdl, on = false })
+    TriggerEvent('chop:client:notify', ('~y~Troca de eixo APAGADA para %s'):format(mdl))
+    return
+  end
+  local ped = PlayerPedId()
+  local pcoords = GetEntityCoords(ped)
+  local okH, handle, primeiroVeh = pcall(FindFirstVehicle)
+  if not okH then TriggerEvent('chop:client:notify', '~r~Nenhum veículo por perto.'); return end
+  local best, bestD = nil, 12.0
+  local v = primeiroVeh
+  local seguindo = true
+  while seguindo do
+    if v and DoesEntityExist(v) then
+      local d = #(GetEntityCoords(v) - pcoords)
+      if d < bestD then best, bestD = v, d end
+    end
+    local okN2, nv2 = pcall(FindNextVehicle, handle)
+    seguindo = okN2
+    v = nv2
+  end
+  pcall(EndFindVehicle, handle)
+  if not best then TriggerEvent('chop:client:notify', '~r~Nenhum veículo a 12m para o /rodaxle.'); return end
+  local okM, model = pcall(GetEntityModel, best)
+  local okN, dn = pcall(GetDisplayNameFromVehicleModel, model or 0)
+  if not okN or type(dn) ~= 'string' or dn == '' then TriggerEvent('chop:client:notify', '~r~Modelo não identificado.'); return end
+  local mdl = string.lower(dn)
+  local atual = SCfg and SCfg.wheelAxleSwap and SCfg.wheelAxleSwap[mdl] or false
+  rodaxleAplicar(mdl, not atual)
+  TriggerServerEvent('chop:server:cfgTool', 'wheelAxleSwap', { model = mdl, on = not atual })
+  if not atual then
+    TriggerEvent('chop:client:notify', ('~g~%s: MEIO<->TRASEIRA trocados (salvo no servidor)'):format(mdl))
+    print(('^2[VCS] rodaxle %s = TROCA EIXO meio/traseira^7'):format(mdl))
+  else
+    TriggerEvent('chop:client:notify', ('~y~%s: troca de eixo DESLIGADA (padrão canônico)'):format(mdl))
+    print(('^3[VCS] rodaxle %s = padrão canônico^7'):format(mdl))
+  end
 end, false)
 
 RegisterNUICallback('minigameSuccess', function(_, cb)

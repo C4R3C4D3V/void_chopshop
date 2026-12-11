@@ -1971,6 +1971,19 @@ RegisterNetEvent('chop:server:cfgTool', function(what, payload)
       x = num(payload.x, 0.10), y = num(payload.y, 0.15), z = num(payload.z, 0.30),
       rx = num(payload.rx, -135), ry = num(payload.ry, 290), rz = num(payload.rz, 0), sc = num(payload.sc, 0.8) }
     notify(src, '~g~Pose do MOTOR NA MÃO salva!')
+  elseif what == 'wheelAxleSwap' and type(payload) == 'table' and type(payload.model) == 'string' then
+    -- v2.4.53: troca de EIXO meio<->traseira por modelo (/rodaxle do dono)
+    local mdl = payload.model:match('^%s*([%w_%-]+)%s*$')
+    if mdl and #mdl <= 64 then
+      Cfg.wheelAxleSwap = type(Cfg.wheelAxleSwap) == 'table' and Cfg.wheelAxleSwap or {}
+      local key = mdl:lower()
+      if payload.on then Cfg.wheelAxleSwap[key] = true else Cfg.wheelAxleSwap[key] = nil end
+      if payload.on then
+        notify(src, ('~g~EIXO MEIO<->TRASEIRA trocado para %s!'):format(key))
+      else
+        notify(src, ('~y~Troca de eixo APAGADA para %s'):format(key))
+      end
+    end
   else
     return
   end

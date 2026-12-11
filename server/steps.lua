@@ -453,6 +453,8 @@ RegisterNetEvent('chop:server:stepStart', function(netId, wc, dc)
         end
         return CRAVED
       end)(),
+      -- v2.4.53: troca de EIXO meio<->traseira por modelo (verdade do dono, /rodaxle)
+      wheelAxleSwap = (type(cfg.wheelAxleSwap) == 'table' and cfg.wheelAxleSwap) or {},
       exigeCavalete = (cfg.economy and cfg.economy.exigeCavalete) or false,
       distCavalete = (cfg.economy and cfg.economy.distCavalete) or 3.5,
       corte = (cfg.economy and cfg.economy.corte) or { tentativas = 3, minQualidade = 40, limpa = 90, irregular = 60 },
