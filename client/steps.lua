@@ -272,9 +272,11 @@ local function loadModel(hash)
 end
 
 -- anexa um objeto QUE JÁ EXISTE ao ped (mesma pose do box_carry)
-local function attachExisting(obj, boneId, ox, oy, oz, rx, ry, rz, scale)
+local function attachExisting(obj, boneId, ox, oy, oz, rx, ry, rz, scale, pedAlvo)
   if not obj or not DoesEntityExist(obj) then return nil end
-  local ped = PlayerPedId()
+  -- v2.4.58: pedAlvo = QUEM carrega (o padrão é o próprio player; sem isso,
+  -- no client de quem SÓ ASSISTIA o motor caía na mão do observador)
+  local ped = (pedAlvo and DoesEntityExist(pedAlvo)) and pedAlvo or PlayerPedId()
   -- useSoftPinning=false: com soft pin o prop SOLTA quando atravessa geometria
   -- (portal da garagem, carro) e fica congelado no chão
   AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, boneId),
@@ -2709,7 +2711,7 @@ RegisterNetEvent('chop:client:engineCarry', function(d)
         SetEntityVisible(groundObj, true, false)
         pcall(ResetEntityAlpha, groundObj)
         handObj = attachExisting(groundObj, 60309,
-          eh.x or 0.10, eh.y or 0.15, eh.z or 0.30, eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, nil)
+          eh.x or 0.10, eh.y or 0.15, eh.z or 0.30, eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, nil, srcPed)
         if handObj then
           enginePropObj[netId] = nil
           engineGroundPos[netId] = nil
@@ -2788,13 +2790,20 @@ CreateThread(function()
           pose.rx or 0.0, pose.ry or 0.0, pose.rz or 90.0, pose.sc or 0.85)
       end
       for _, obj in pairs(engineHandObj) do
-        if obj and DoesEntityExist(obj) and not IsEntityAttachedToEntity(obj, ped) then
+        -- v2.4.58: re-attach SEMPRE no ped de QUEM CARREGA (prova do dono:
+        -- o player pegou o motor e ele apareceu NA MÃO de quem só assistia —
+        -- o watchdog rouba o prop pra PlayerPedId() em cada tela)
+        local meuSid = GetPlayerServerId(PlayerId())
+        local carregaPed = (engineByLocal[_] == meuSid) and PlayerPedId()
+          or (engineByLocal[_] and authorPed(engineByLocal[_])) or nil
+        if obj and DoesEntityExist(obj) and carregaPed and DoesEntityExist(carregaPed)
+          and not IsEntityAttachedToEntity(obj, carregaPed) then
           local eh = (SCfg and SCfg.engineHandPose) or {}
           -- v2.4.52: SEM escala aqui — resquício 'sc or 0.8' deste watchdog
           -- re-invisibilizava o motor no b3095 (scale<1 não renderiza)
           attachExisting(obj, 60309,
             eh.x or 0.10, eh.y or 0.15, eh.z or 0.30,
-            eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, nil)
+            eh.rx or -135.0, eh.ry or 290.0, eh.rz or 0.0, nil, carregaPed)
         end
       end
       Wait(0)
