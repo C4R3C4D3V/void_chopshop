@@ -2139,7 +2139,7 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
           local fvC2 = GetEntityForwardVector(veh)
           local pfC2 = (ppcC.x - pvcC.x) * fvC2.x + (ppcC.y - pvcC.y) * fvC2.y
           local wfC2 = (wpos.x - pvcC.x) * fvC2.x + (wpos.y - pvcC.y) * fvC2.y
-          if math.abs(pfC2) > 0.8 and ((pfC2 > 0) ~= (wfC2 > 0)) then
+          if math.abs(pfC2) > 2.0 and ((pfC2 > 0) ~= (wfC2 > 0)) then
             print(('^1[VCS][roda] PONTA-CASCATA: native %d caiu na PONTA %s mas o alvo é %s — DEVOLVENDO e tentando o próximo'):format(ci, (pfC2 > 0) and 'F' or 'R', (wfC2 > 0) and 'F' or 'R'))
             pcall(FixVehicleWheel, veh, ci)
             pcall(SetVehicleWheelRemoved, veh, ci, false)
@@ -2221,7 +2221,7 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
             local pvc = GetEntityCoords(veh)
             local pf = (ppc.x - pvc.x) * fv3.x + (ppc.y - pvc.y) * fv3.y
             local wf = (wpos.x - pvc.x) * fv3.x + (wpos.y - pvc.y) * fv3.y
-            if math.abs(pf) > 0.8 and ((pf > 0) ~= (wf > 0)) then
+            if math.abs(pf) > 2.0 and ((pf > 0) ~= (wf > 0)) then
               endMeas = (pf > 0) and 'F' or 'R'
               print(('^3[VCS][roda] PONTA-PROP: caiu na PONTA %s mas o alvo é %s^7'):format(endMeas, endTgt))
             end
@@ -2243,6 +2243,25 @@ RegisterNetEvent('chop:client:wheelBreak', function(d)
         -- pra o [E] voltar a aparecer na roda que não saiu de verdade
         if netId then TriggerServerEvent('chop:server:wheelRevert', netId, idx) end
       end
+    end
+  end
+  -- v2.4.57: PROVA FINAL — a roda DO ALVO precisa estar FORA de verdade.
+  -- Prova do F8 do dono (hauler): o PONTA-CASCATA devolveu a roda CERTA
+  -- (prop rolou/centro) e a cascata aceitou a do MEIO no lugar — a sessão
+  -- marcou rf como feita com a rf AINDA NO CARRO → 5/6 eterno. Agora:
+  -- se o alvo continua no carro, DEVOLVE o que saiu, anula aprendizado e
+  -- o slot fica pendente ([E] volta na roda certa).
+  do
+    local mapaPF = buildBonePhysicsMap(veh)
+    local nativoAlvo = (mapaPF and boneAlvo) and mapaPF[boneAlvo] or nil
+    if nativoAlvo and brkIdx and brkIdx ~= nativoAlvo and wheelPhysicallyPresent(veh, nativoAlvo) then
+      pcall(FixVehicleWheel, veh, brkIdx)
+      pcall(SetVehicleWheelRemoved, veh, brkIdx, false)
+      if netId then TriggerServerEvent('chop:server:wheelRevert', netId, idx) end
+      propObj, flipou, brkIdx = nil, nil, nil
+      ladoErrado = true -- a thread do visual sai sem esconder a roda devolvida
+      TriggerEvent('chop:client:notify', '~y~A roda não saiu onde devia; aperte [E] de novo.')
+      print('^3[VCS][roda] PROVA FINAL: alvo ainda no carro — slot não confirmado, roda devolvida^7')
     end
   end
   -- aprendizado (client local + servidor, por modelo) SÓ com o lado VERIFICADO
