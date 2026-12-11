@@ -2501,7 +2501,10 @@ end)
 RegisterNetEvent('chop:client:toolCarry', function(d)
   local myId = GetPlayerServerId(PlayerId())
   if not d or not d.player then return end
-  if d.netId and localSessionNetId(d.player) ~= d.netId then return end
+  -- v2.4.59: o CLEAR (tool=nil) passa SEMPRE — o filtro de sessão
+  -- engolia o clear no fim da sessão e a chave ficava presa na mão
+  -- de quem só assistia (prova do print do dono)
+  if d.netId and d.tool and localSessionNetId(d.player) ~= d.netId then return end
   if d.player == myId then
     if not d.tool then
       clearHeld() -- devolve em silêncio (sem aviso)
@@ -2965,7 +2968,11 @@ CreateThread(function()
           local near = dvc < 4.0
           if dvc < 80.0 and (near or myFacOk(pr.facId, netId)) then
             any = true
-            local remain = math.max(0, math.ceil(((pr.endTime or 0) - GetCloudTimeAsInt() * 1000) / 1000))
+            -- v2.4.58: MESMO relógio do servidor (os.time = UNIX, sem fuso) —
+            -- GetCloudTimeAsInt é o relógio da NUVEM Rockstar e pode estar
+            -- adiantado/atrasado: a contagem mentia e a liberação parecia
+            -- começar antes do tempo programado
+            local remain = math.max(0, math.ceil(((pr.endTime or 0) - os.time() * 1000) / 1000))
             local bob = 0.08 * math.sin((GetGameTimer() % 1600) / 1600 * math.pi * 2)
             drawTxt3D(vc.x, vc.y, vc.z + 2.1 + bob,
               ('~y~DESMANCHE LIBERADO EM ~w~%ds~y~ · VALOR ESTIMADO ~w~$%s'):format(remain, tostring(pr.est or pr.base)), 0.52)

@@ -127,12 +127,8 @@ local function clearSessionVisuals(netId, sessionState, recipients)
     TriggerClientEvent('chop:client:sessionVisualClear', dst, { netId = netId })
     for player in pairs(participants) do
       if GetPlayerName(player) then
-        -- A FERRAMENTA fica com o player no fim da sessão (só devolve na bancada)
-        local held = (sessionState and sessionState.tool and sessionState.tool[player])
-          or (sessionState and sessionState.wrench and sessionState.wrench[player] and 'wrench')
-          or (sessionState and sessionState.torch and sessionState.torch[player] and 'torch')
-          or toolOwned[player]
-        TriggerClientEvent('chop:client:toolCarry', dst, { netId = netId, player = player, tool = held })
+        -- v2.4.59 (regra do dono): no FIM da sessão a ferramenta SAI da mão pra TODO MUNDO
+        TriggerClientEvent('chop:client:toolCarry', dst, { netId = netId, player = player, tool = nil })
         TriggerClientEvent('chop:client:partCarry', dst, { netId = netId, player = player, part = nil })
         TriggerClientEvent('chop:client:wheelCarry', dst, { netId = netId, player = player, on = false })
         TriggerClientEvent('chop:client:pedAnimStop', dst, { player = player, netId = netId })
