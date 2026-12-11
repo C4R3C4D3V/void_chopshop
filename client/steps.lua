@@ -3884,11 +3884,16 @@ end)
 local tochaLive = false
 local tochaAxis = 3 -- 1=x 2=y 3=z (posição) · 4=rx 5=ry 6=rz (rotação)
 
+-- v2.4.56: TECLAS FINAIS do dono, IGUAIS em TODOS os afinadores:
+-- PAGEUP/PAGEDOWN sobe/desce o VALOR · Q troca o eixo · F confirma/salva.
+-- U/J/H/K e a RODA DO MOUSE saem (brigavam com outros scripts do dono).
+local tunerBump, tunerAxisDir = 0, 0 -- sincronia comando -> thread do afinador
 RegisterCommand('tochalive', function(_, args)
   -- v2.4.42: /tochalive (pose de SEGURAR) · /tochalive corte (pose do CORTE)
   local modo = (args[1] and string.lower(args[1]) == 'corte') and 'corte' or 'segurar'
   tochaLive = not tochaLive
   if tochaLive then
+    tunerBump, tunerAxisDir = 0, 0 -- tecla apertada antes de abrir não conta
     if tochaMode ~= modo then
       tochaMode = modo
       tochaCfg = nil
@@ -3924,24 +3929,20 @@ CreateThread(function()
       SetTextColour(255, 255, 255, 220)
       SetTextCentre(true)
       BeginTextCommandDisplayText('STRING')
-      AddTextComponentSubstringPlayerName(('~y~RODA DO MOUSE~w~ ajusta %s (%.3f)  ·  ~y~Q~w~ troca eixo  ·  ~y~F~w~ encerra'):format(names[tochaAxis], tochaCfg[tochaAxis]))
+      AddTextComponentSubstringPlayerName(('~y~PAGEUP/PAGEDOWN~w~ valor %s (%.3f)  ·  ~y~Q~w~ troca eixo  ·  ~y~F~w~ encerra'):format(names[tochaAxis], tochaCfg[tochaAxis]))
       EndTextCommandDisplayText(0.5, 0.06)
       DisableControlAction(0, 37, true)  -- CAPITOL
       DisableControlAction(0, 99, true)  -- PUSHTODESK
       DisableControlAction(0, 14, true)  -- bloqueia troca de arma/item pela roda
       DisableControlAction(0, 15, true)
-      DisableControlAction(2, 241, true) -- scroll up capturado pelo afinador
-      DisableControlAction(2, 242, true) -- scroll down capturado pelo afinador
-      if IsDisabledControlJustPressed(2, 241) then
-        tochaCfg[tochaAxis] = tochaCfg[tochaAxis] + (tochaAxis <= 3 and 0.01 or 2.0)
-        tochaApply(tochaCfg)
-      end
-      if IsDisabledControlJustPressed(2, 242) then
-        tochaCfg[tochaAxis] = tochaCfg[tochaAxis] - (tochaAxis <= 3 and 0.01 or 2.0)
-        tochaApply(tochaCfg)
-      end
-      if IsControlJustPressed(0, 81) then -- Q (NextCamera)
+      if tunerAxisDir ~= 0 then
         tochaAxis = (tochaAxis % 6) + 1
+        tunerAxisDir = 0
+      end
+      if tunerBump ~= 0 then
+        tochaCfg[tochaAxis] = tochaCfg[tochaAxis] + tunerBump * (tochaAxis <= 3 and 0.01 or 2.0)
+        tochaApply(tochaCfg)
+        tunerBump = 0
       end
       if IsControlJustPressed(0, 23) then -- F (Enter)
         tochaLive = false
@@ -3972,6 +3973,7 @@ local pPartLast = nil -- última pose conhecida: garante salvar mesmo se o previ
 local function startPartTuner(key, label)
   pPartLive = true
   partPoseKey = key
+  tunerBump, tunerAxisDir = 0, 0 -- tecla apertada antes de abrir não conta
   pPartVal = nil
   local ped = PlayerPedId()
   if partCarryObj and DoesEntityExist(partCarryObj) then DeleteEntity(partCarryObj); partCarryObj = nil end
@@ -4062,23 +4064,20 @@ RegisterCommand('trunkpos', function()
 end)
 -- v2.4.51: TECLAS DO DONO no afinador — U (eixo próximo) · J (eixo anterior) ·
 -- H (diminui) · K (aumenta) · F encerra e salva. Letras precisam de comando+mapping.
-local pPartBump, pPartAxisDir = 0, 0
-RegisterCommand('vcs_tuner_up', function() if pPartLive and pPartVal then pPartAxisDir = 1 end end, false)
-RegisterCommand('vcs_tuner_down', function() if pPartLive and pPartVal then pPartAxisDir = -1 end end, false)
-RegisterCommand('vcs_tuner_plus', function() if pPartLive and pPartVal then pPartBump = 1 end end, false)
-RegisterCommand('vcs_tuner_minus', function() if pPartLive and pPartVal then pPartBump = -1 end end, false)
-RegisterKeyMapping('vcs_tuner_up', 'CHOPSHOP afinador: próximo eixo', 'keyboard', 'U')
-RegisterKeyMapping('vcs_tuner_down', 'CHOPSHOP afinador: eixo anterior', 'keyboard', 'J')
-RegisterKeyMapping('vcs_tuner_plus', 'CHOPSHOP afinador: aumenta valor', 'keyboard', 'K')
-RegisterKeyMapping('vcs_tuner_minus', 'CHOPSHOP afinador: diminui valor', 'keyboard', 'H')
+RegisterCommand('vcs_tuner_up', function() tunerBump = 1 end, false)
+RegisterCommand('vcs_tuner_down', function() tunerBump = -1 end, false)
+RegisterCommand('vcs_tuner_axis', function() tunerAxisDir = 1 end, false)
+RegisterKeyMapping('vcs_tuner_up', 'CHOPSHOP afinador: valor pra cima', 'keyboard', 'PAGEUP')
+RegisterKeyMapping('vcs_tuner_down', 'CHOPSHOP afinador: valor pra baixo', 'keyboard', 'PAGEDOWN')
+RegisterKeyMapping('vcs_tuner_axis', 'CHOPSHOP afinador: trocar eixo', 'keyboard', 'Q')
 RegisterCommand('capopos', function()
-  if pPartLive and partPoseKey == 'hood' then stopPartTuner() else startPartTuner('hood', '~y~CAPOPOS: ~w~U/J troca eixo · H/K ajusta · setas ajustam · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'hood' then stopPartTuner() else startPartTuner('hood', '~y~CAPOPOS: ~w~Q troca eixo · PAGEUP/PAGEDOWN valor · setas ajustam · ~y~F~w~ salva') end
 end)
 RegisterCommand('motorpos', function()
-  if pPartLive and partPoseKey == 'engineHand' then stopPartTuner() else startPartTuner('engineHand', '~y~MOTORPOS: ~w~U/J troca eixo · H/K ajusta o motor nos braços · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'engineHand' then stopPartTuner() else startPartTuner('engineHand', '~y~MOTORPOS: ~w~Q troca eixo · PAGEUP/PAGEDOWN valor · F confirma (motor nos braços) · ~y~F~w~ salva') end
 end)
 RegisterCommand('rodapos', function()
-  if pPartLive and partPoseKey == 'roda' then stopPartTuner() else startPartTuner('roda', '~y~RODAPOS: ~w~U/J troca eixo · H/K ajusta · setas ajustam · ~y~F~w~ salva') end
+  if pPartLive and partPoseKey == 'roda' then stopPartTuner() else startPartTuner('roda', '~y~RODAPOS: ~w~Q troca eixo · PAGEUP/PAGEDOWN valor · setas ajustam · ~y~F~w~ salva') end
 end)
 
 RegisterCommand('partepos', function()
@@ -4086,7 +4085,7 @@ RegisterCommand('partepos', function()
   if pPartLive then
     pPartVal = nil
     playCarryAnim(PlayerPedId()) -- ANIM de carry (box_carry) enquanto ajusta
-    TriggerEvent('chop:client:notify', '~y~Modo PEÇA: ~w~U/J troca eixo · H/K ajustam · ~y~F~w~ salva')
+    TriggerEvent('chop:client:notify', '~y~Modo PEÇA: ~w~Q troca eixo · PAGEUP/PAGEDOWN valor · ~y~F~w~ salva')
   else
     if pPartVal and partPoseKey then
       print(('config.lua ? partsPose.%s = { x = %.3f, y = %.3f, z = %.3f, rx = %.2f, ry = %.2f, rz = %.2f, sc = %.2f }')
@@ -4134,7 +4133,7 @@ CreateThread(function()
       SetTextColour(255, 255, 255, 220)
       SetTextCentre(true)
       BeginTextCommandDisplayText('STRING')
-      AddTextComponentSubstringPlayerName(('~y~U/J~w~ eixo próximo/anterior · ~y~H/K~w~ diminui/aumenta %s (%.3f) · ~y~F~w~ salva'):format(names[pPartAxis], pPartVal[pPartAxis]))
+      AddTextComponentSubstringPlayerName(('~y~Q~w~ troca eixo · ~y~PAGEUP/PAGEDOWN~w~ valor %s (%.3f) · ~y~F~w~ salva'):format(names[pPartAxis], pPartVal[pPartAxis]))
       EndTextCommandDisplayText(0.5, 0.06)
       DisableControlAction(0, 37, true)
       DisableControlAction(0, 99, true)
@@ -4144,20 +4143,18 @@ CreateThread(function()
       DisableControlAction(2, 242, true)
       DisableControlAction(0, 172, true) -- seta para cima ajusta o valor
       DisableControlAction(0, 173, true) -- seta para baixo ajusta o valor
-      if IsDisabledControlJustPressed(2, 241) then pPartAxis = (pPartAxis % 7) + 1 end
-      if IsDisabledControlJustPressed(2, 242) then pPartAxis = ((pPartAxis + 5) % 7) + 1 end
+      if tunerAxisDir ~= 0 then
+        pPartAxis = (pPartAxis % 7) + 1
+        tunerAxisDir = 0
+      end
 
       local changed = false
       local step = pPartAxis <= 3 and 0.01 or (pPartAxis == 7 and 0.05 or 2.0)
       -- v2.4.51: U/J (eixo) e H/K (valor) chegam por RegisterKeyMapping (letras puras
       -- não existem como control do GTA) — os comandos setam a âncora abaixo
-      if pPartAxisDir ~= 0 then
-        pPartAxis = pPartAxisDir > 0 and (pPartAxis % 7) + 1 or ((pPartAxis + 5) % 7) + 1
-        pPartAxisDir = 0
-      end
-      if pPartBump ~= 0 then
-        pPartVal[pPartAxis] = pPartVal[pPartAxis] + pPartBump * step
-        pPartBump = 0
+      if tunerBump ~= 0 then
+        pPartVal[pPartAxis] = pPartVal[pPartAxis] + tunerBump * step
+        tunerBump = 0
         changed = true
       end
       if IsDisabledControlJustPressed(0, 172) then
