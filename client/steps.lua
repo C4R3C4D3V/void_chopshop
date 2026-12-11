@@ -624,7 +624,7 @@ local function aplicarSwapEixo(veh, mapa)
   -- v2.4.54: HAULER de fábrica — provado no F8 do dono (apertou a 6/traseira
   -- e saiu a 4/meio): a ordem nativa é 0,1 dianteiras · 2,3 TRASEIRAS ·
   -- 4,5 MEIO. /rodaxle pode LIGAR outros modelos ou DESLIGAR este.
-  local AXL = { hauler = true }
+  local AXL = { hauler = true, hauler2 = true } -- v2.4.55: hauler2 é o addon do dono (mesma família)
   local swap = SCfg and SCfg.wheelAxleSwap and SCfg.wheelAxleSwap[string.lower(dn)]
   if swap == nil then swap = AXL[string.lower(dn)] end
   if not swap then return mapa end
